@@ -57,7 +57,9 @@ export type PluginPanel = {
   // connect / reconnect / disconnect control per row.
   // "guide" renders a PluginGuide payload from `endpoint`: a walkthrough that
   // knows how far along it is.
-  readonly kind: "settings" | "collection" | "table" | "stats" | "connections" | "guide"
+  // "page" imports the browser module at `module` and hands it the panel's
+  // element to own. See PluginPage.
+  readonly kind: "settings" | "collection" | "table" | "stats" | "connections" | "guide" | "page"
   readonly contentType?: string
   readonly endpoint?: string
   readonly columns?: readonly { key: string; label: string }[]
@@ -65,7 +67,59 @@ export type PluginPanel = {
   // appended to `endpoint` as `?days=`.
   readonly ranges?: readonly number[]
   readonly description?: string
+  // "page" only: where the panel's browser module is served, under this
+  // plugin's own /ext/<name>/ prefix. `pageModule` in ./page.ts builds and
+  // serves one.
+  readonly module?: string
+  // "page" only: the least role that sees the panel. Every other panel is an
+  // admin's, because every other kind configures the plugin. A page is usually
+  // the plugin's actual work — a counter screen, a queue — and that belongs to
+  // whoever does the work. The plugin's own routes still have to enforce it;
+  // this decides what the navigation offers, not what the server allows.
+  readonly role?: PluginPageRole
 }
+
+export type PluginPageRole = "author" | "editor" | "admin"
+
+// What the admin hands a page panel's module.
+//
+// Declarative panels cover settings and read-only rows. A plugin whose job is a
+// workflow — enter this week's books, check who wants them, print the sheet —
+// needs a screen of its own, and the bundle was built before the plugin
+// existed. So the plugin ships a browser module and the admin imports it at
+// runtime: no rebuild, and no second login, because `request` carries the
+// admin's own session.
+//
+// The module runs on the admin's origin with the admin's session. That is the
+// same trust a plugin already has on the server — it is operator-installed code
+// — and the reason `module` must sit under the plugin's own prefix.
+export type PluginPageHost = {
+  // What follows /plugins/<plugin>/<panel>/ in the address bar, without a
+  // leading slash: "" on arrival, "customers/42" deeper in. A page routes on
+  // this rather than on its own state, so reload and back both work.
+  readonly path: string
+  // Moves to another sub-path with a history entry.
+  readonly navigate: (path: string) => void
+  // The admin's authenticated fetch. A path without a leading slash resolves
+  // against this plugin's /ext/<name>/; JSON in, JSON out, and a failure
+  // throws with the server's message.
+  readonly request: <T>(
+    path: string,
+    options?: { method?: string; body?: unknown; query?: Record<string, string | number | undefined> },
+  ) => Promise<T>
+  readonly toast: (message: string, bad?: boolean) => void
+  // The signed-in role, for hiding what the server would refuse anyway.
+  readonly role: string
+}
+
+// A page module's default export, or its named `mount`. What `mount` returns,
+// if anything, is told about later navigation and about being taken down.
+export type PluginPageHandle = {
+  readonly update?: (path: string) => void
+  readonly unmount?: () => void
+}
+
+export type PluginPage = (element: HTMLElement, host: PluginPageHost) => PluginPageHandle | undefined
 
 // What a "stats" panel's endpoint returns under `data`. The plugin does every
 // bit of the shaping — aggregation, rounding, thousands separators — and the
@@ -246,5 +300,32 @@ export const validatePlugin = (value: unknown): { ok: true; plugin: Plugin } | {
       return { ok: false, error: `plugin "${plugin.name}" has a non-function ${key}` }
     }
   }
+  for (const panel of plugin.panels ?? []) {
+    if (panel.kind !== "page") continue
+    // The id becomes a segment of the admin's address.
+    if (!NAME.test(panel.id ?? "")) {
+      return {
+        ok: false,
+        error: `plugin "${plugin.name}" has a page panel with an id that is not lowercase letters and digits`,
+      }
+    }
+    // Anywhere else would let a plugin point the admin's session at a script
+    // the operator never installed.
+    const prefix = `/ext/${plugin.name}/`
+    if (typeof panel.module !== "string" || !panel.module.startsWith(prefix) || panel.module.includes("..")) {
+      return {
+        ok: false,
+        error: `plugin "${plugin.name}" page panel "${panel.id}" must serve its module under ${prefix}`,
+      }
+    }
+    if (panel.role !== undefined && !PAGE_ROLES.has(panel.role)) {
+      return {
+        ok: false,
+        error: `plugin "${plugin.name}" page panel "${panel.id}" has an unknown role "${panel.role}"`,
+      }
+    }
+  }
   return { ok: true, plugin: plugin as Plugin }
 }
+
+const PAGE_ROLES = new Set<string>(["author", "editor", "admin"])

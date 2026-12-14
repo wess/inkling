@@ -98,7 +98,7 @@ export const pluginDispatch = (registry: Registry): Route[] => {
   ]
 }
 
-export const pluginRoutes = (db: Connection, hooks: Hooks, registry: Registry, dir: string): Route[] => {
+export const pluginRoutes = (db: Connection, hooks: Hooks, registry: Registry): Route[] => {
   const read = pipeline(requireAuth(db), requireCan(can.readContent, "read content"))
   const manage = pipeline(requireAuth(db), requireCan(can.managePlugins, "manage plugins"))
   const manageJson = pipeline(requireAuth(db), requireCan(can.managePlugins, "manage plugins"), parseJson)
@@ -204,7 +204,7 @@ export const pluginRoutes = (db: Connection, hooks: Hooks, registry: Registry, d
           )
         }
 
-        await uninstallPlugin(db, hooks, entry, dir)
+        await uninstallPlugin(db, hooks, entry)
         await registry.reload()
         return json(c, 200, { uninstalled: entry.plugin.name })
       }),

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.0 — 2026-12-14
+
+### Added
+
+- Plugins can ship a screen of their own as a `page` panel. The plugin serves a browser module under its own `/ext/<name>/` (`pageModule(entry)` builds and serves one), and the admin imports it at runtime and hands it an element, the admin's authenticated `request`, `toast`, and its own sub-path. Sub-paths are real addresses: `/plugins/<plugin>/<panel>/<rest>` survives reload and back/forward.
+- A page panel declares the least role that sees it (`author`, `editor`, or `admin`; default `admin`), so a plugin's day-to-day screen can reach the people who do that work. Every other panel kind stays admin-only, and the plugin's routes still enforce access themselves.
+- `sitePluginDir` adds an embedded site's own plugins beside the bundled ones. Previously the only option, `pluginDir`, replaced the bundled set, so a site that wanted one plugin of its own had to copy every bundled plugin it used, migrations included. A site plugin with a bundled plugin's name replaces it, and each plugin migrates and uninstalls from the directory it was found in.
+- Manifest validation refuses a page panel whose module is outside the plugin's own prefix, whose id is not lowercase letters and digits, or whose role is unknown.
+
 ## 1.23.5 — 2026-11-03
 
 ### Fixed

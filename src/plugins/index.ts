@@ -90,7 +90,25 @@ const loadFromDisk = async (dir: string): Promise<{ plugin?: Plugin; dir: string
   return loaded
 }
 
-export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, adminBase = ""): Promise<Registry> => {
+// Several directories are scanned in order, and a later one's plugin replaces
+// an earlier one of the same name. That is how an embedded site adds its own
+// plugins beside the bundled ones instead of having to copy every bundled
+// plugin, migrations and all, into a directory of its own.
+const loadAll = async (dirs: readonly string[]) => {
+  const byName = new Map<string, Awaited<ReturnType<typeof loadFromDisk>>[number]>()
+  for (const dir of dirs) {
+    for (const found of await loadFromDisk(dir)) byName.set(found.name, found)
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export const createRegistry = async (
+  db: Connection,
+  hooks: Hooks,
+  dir: string | readonly string[],
+  adminBase = "",
+): Promise<Registry> => {
+  const dirs = typeof dir === "string" ? [dir] : dir
   let entries: LoadedPlugin[] = []
   // Routes are collected once per enabled plugin and served through a stable
   // wrapper, so enabling a plugin at runtime doesn't require restarting
@@ -100,12 +118,14 @@ export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, 
   const stateRows = async () =>
     db.all<{ name: string; version: string; enabled: number }>(from(pluginsTable).select("name", "version", "enabled"))
 
-  const provision = async (plugin: Plugin): Promise<PluginContext> => {
+  const provision = async (plugin: Plugin, home: string): Promise<PluginContext> => {
     const ctx = context(db, plugin, hooks, adminBase)
 
     // Plugin-owned tables live in <plugin>/migrations and are namespaced in
     // schema_migrations so they can never collide with core migration names.
-    const migrations = `${dir}/${plugin.name}/migrations`
+    // Read from the directory the plugin was found in, which is not the same
+    // one for every plugin once a site adds its own.
+    const migrations = `${home}/migrations`
     if (existsSync(resolve(migrations))) {
       await migrateUp(db, resolve(migrations), `plugin:${plugin.name}`)
     }
@@ -140,8 +160,8 @@ export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, 
     return ctx
   }
 
-  const activate = async (plugin: Plugin): Promise<void> => {
-    const ctx = await provision(plugin)
+  const activate = async (plugin: Plugin, home: string): Promise<void> => {
+    const ctx = await provision(plugin, home)
 
     await plugin.register?.(ctx)
 
@@ -166,7 +186,7 @@ export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, 
     hooks.clearPlugins()
     mounted = new Map()
 
-    const disk = await loadFromDisk(dir)
+    const disk = await loadAll(dirs)
     const state = new Map((await stateRows()).map(row => [row.name, row]))
     const next: LoadedPlugin[] = []
 
@@ -198,7 +218,7 @@ export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, 
     // before its own register()/routes() run.
     for (const entry of ordered(entries.filter(e => e.enabled && !e.error))) {
       try {
-        await activate(entry.plugin)
+        await activate(entry.plugin, entry.dir)
       } catch (error) {
         console.error(`[plugin:${entry.plugin.name}] failed to activate: ${(error as Error).message}`)
         entries = entries.map(e =>
@@ -258,7 +278,7 @@ export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, 
       // Provision before install so install hooks can use their tables and
       // declared content. Persist enabled/version only after install succeeds;
       // otherwise a failed upgrade would look complete and never be retried.
-      const ctx = await provision(target.plugin)
+      const ctx = await provision(target.plugin, target.dir)
       if (target.installedVersion !== target.plugin.version) {
         await target.plugin.install?.(ctx)
       }
@@ -335,17 +355,12 @@ export const createRegistry = async (db: Connection, hooks: Hooks, dir: string, 
 // Fully removes a plugin's data: its migrations are rolled back, its content
 // types and taxonomies dropped, its settings cleared. Separate from `disable`
 // because disabling is meant to be reversible and this is not.
-export const uninstallPlugin = async (
-  db: Connection,
-  hooks: Hooks,
-  entry: LoadedPlugin,
-  dir: string,
-): Promise<void> => {
+export const uninstallPlugin = async (db: Connection, hooks: Hooks, entry: LoadedPlugin): Promise<void> => {
   // Uninstall drops tables and clears settings; nothing it does redirects a
   // browser, so the admin's location is not worth threading this far.
   await entry.plugin.uninstall?.(context(db, entry.plugin, hooks, ""))
 
-  const migrations = resolve(`${dir}/${entry.plugin.name}/migrations`)
+  const migrations = resolve(`${entry.dir}/migrations`)
   if (existsSync(migrations)) await migrateDownAll(db, migrations, `plugin:${entry.plugin.name}`)
 
   await db.execute(

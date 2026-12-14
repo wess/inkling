@@ -54,7 +54,7 @@ export { default } from "your-plugin-package"
 ```
 
 For an embedded site, create a plugin directory in the **host project** and
-pass its absolute path:
+pass its absolute path. To replace the bundled set:
 
 ```ts
 import { createInkling } from "inkling"
@@ -67,7 +67,20 @@ const inkling = await createInkling({
 
 The directory contains one subdirectory per plugin. `pluginDir` replaces the
 bundled directory; it does not merge with it. Keep any plugins the site still
-needs in the selected directory, including their migrations. Without an
+needs in the selected directory, including their migrations.
+
+To add plugins beside the bundled ones instead, pass `sitePluginDir`:
+
+```ts
+const inkling = await createInkling({
+  adminBase: "/admin",
+  sitePluginDir: `${import.meta.dir}/plugins`,
+})
+```
+
+It is scanned after `pluginDir`. The bundled plugins stay available, a site
+plugin with the same name as a bundled one replaces it, and each plugin's
+migrations are read from the directory it was found in. Without an
 explicit directory, Inkling loads the plugins shipped inside its own package.
 Relative `pluginDir` and `PLUGIN_DIR` values resolve against the Inkling package,
 not the host project's working directory.
@@ -93,6 +106,59 @@ Panels are declarative, using `settings`, `collection`, `table`, `stats`,
 `connections`, or `guide`. A plugin does not inject React into the admin bundle.
 Use a `guide` for setup steps and `connections` for account authorization.
 All panel endpoints still need appropriate authentication guards.
+
+### A screen of its own
+
+When a plugin's job is a workflow rather than a setting, give it a `page` panel.
+The plugin serves a browser module; the admin imports it at runtime and hands it
+the panel's element.
+
+```ts
+import { get, json, pipeline } from "@wess/atlas/server"
+import { can, definePlugin, pageModule, requireAuth, requireCan } from "inkling/plugins"
+
+export default definePlugin({
+  name: "pulls",
+  version: "1.0.0",
+  panels: [{ id: "lists", label: "Pull lists", kind: "page", module: "/ext/pulls/page.js", role: "editor" }],
+  routes: ctx => {
+    const staff = pipeline(requireAuth(ctx.db), requireCan(can.publishContent, "publish content"))
+    return [
+      get("/page.js", pageModule(`${import.meta.dir}/page.ts`)),
+      get("/customers", staff(async c => json(c, 200, { data: [] }))),
+    ]
+  },
+})
+```
+
+```ts
+// page.ts — runs in the admin.
+import type { PluginPage } from "inkling/plugins"
+
+const mount: PluginPage = (element, host) => {
+  const show = async (path: string) => {
+    const { data } = await host.request<{ data: unknown[] }>("customers")
+    element.textContent = `${path || "home"}: ${data.length} customers`
+  }
+  void show(host.path)
+  return { update: show }
+}
+export default mount
+```
+
+- `module` must sit under the plugin's own `/ext/<name>/`. `pageModule(entry)`
+  bundles the entry into one ES module and serves it with a script content type.
+  The module itself is public; guard the routes it calls.
+- `host.request(path)` carries the admin's session. A path without a leading
+  slash resolves against `/ext/<name>/`.
+- `host.path` is everything after `/plugins/<name>/<panel>/`. Route on it and
+  move with `host.navigate(path)`, so reload and back/forward work. Later
+  navigation arrives through the returned `update`; `unmount` runs when the
+  panel is left.
+- `role` is the least role that sees the panel in the navigation: `author`,
+  `editor`, or `admin` (the default). It is not access control — the routes are.
+- The page renders inside the admin, so the admin's classes (`card`, `btn`,
+  tables) are available. The module must build to a single file.
 
 ## Hooks, migrations, and lifecycle
 

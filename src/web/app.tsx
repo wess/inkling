@@ -50,6 +50,7 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { createRoot } from "react-dom/client"
+import type { PluginPage, PluginPageHandle, PluginPageHost } from "../plugins/define.ts"
 import { AccountMenu } from "./account.tsx"
 import type {
   AgentKey,
@@ -84,7 +85,7 @@ import type {
   VisualPage,
   Webhook,
 } from "./api.ts"
-import { api, clearToken, getToken, setToken } from "./api.ts"
+import { api, clearToken, getToken, request, setToken } from "./api.ts"
 import { useDraft } from "./draft/index.ts"
 import { fieldGroups } from "./fieldgroups.ts"
 import type { HelpId } from "./help.ts"
@@ -224,7 +225,8 @@ type Route =
   | { name: "trash" }
   | { name: "webhooks" }
   | { name: "plugins" }
-  | { name: "plugin"; plugin: string; panel: string }
+  // `rest` is a page panel's own sub-path, so its screens have addresses too.
+  | { name: "plugin"; plugin: string; panel: string; rest?: string }
   | { name: "settings" }
   | { name: "keys" }
   | { name: "agents" }
@@ -249,7 +251,7 @@ const relative = (pathname: string): string =>
   BASE && pathname.startsWith(BASE) ? pathname.slice(BASE.length) || "/" : pathname
 
 const parse = (path: string): Route => {
-  const [, head, a, b] = relative(path).split("/")
+  const [, head, a, b, ...more] = relative(path).split("/")
   if (head === "c" && a)
     return b ? { name: "editor", type: a, id: b === "new" ? null : b } : { name: "collection", type: a }
   if (head === "media") return { name: "media" }
@@ -261,7 +263,8 @@ const parse = (path: string): Route => {
   if (head === "menus") return { name: "menus" }
   if (head === "trash") return { name: "trash" }
   if (head === "webhooks") return { name: "webhooks" }
-  if (head === "plugins") return a && b ? { name: "plugin", plugin: a, panel: b } : { name: "plugins" }
+  if (head === "plugins")
+    return a && b ? { name: "plugin", plugin: a, panel: b, rest: more.join("/") } : { name: "plugins" }
   if (head === "settings") return { name: "settings" }
   if (head === "keys") return { name: "keys" }
   if (head === "agents") return { name: "agents" }
@@ -287,7 +290,7 @@ const href = (route: Route): string => {
     case "editor":
       return `/c/${route.type}/${route.id ?? "new"}`
     case "plugin":
-      return `/plugins/${route.plugin}/${route.panel}`
+      return `/plugins/${route.plugin}/${route.panel}${route.rest ? `/${route.rest}` : ""}`
     case "types":
       return route.type ? `/types/${route.type}` : "/types"
     case "dashboard":
@@ -3830,9 +3833,87 @@ const SecretInput = ({
   )
 }
 
+const panelRole = (panel: PluginPanel): "author" | "editor" | "admin" =>
+  panel.kind === "page" ? (panel.role ?? "admin") : "admin"
+
+// A page panel: the plugin's own module, imported at runtime and given this
+// element. See PluginPageHost in src/plugins/define.ts for what it is handed.
+//
+// Mounted once per panel (the caller keys on it). Navigation inside the page
+// arrives as `update`, not a remount, so the page keeps whatever it has loaded.
+const PagePanel = ({
+  plugin,
+  panel,
+  rest,
+  role,
+  go,
+  toast,
+}: {
+  plugin: string
+  panel: PluginPanel
+  rest: string
+  role: string
+  go: (route: Route) => void
+  toast: (message: string, bad?: boolean) => void
+}) => {
+  const element = useRef<HTMLDivElement>(null)
+  const handle = useRef<PluginPageHandle | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
+  // The mount effect runs once; these refs are how it reads the current values
+  // without re-running, which would tear the page down on every navigation.
+  const current = useRef({ rest, go, toast })
+  current.current = { rest, go, toast }
+
+  useEffect(() => {
+    const target = element.current
+    if (!target || !panel.module) return
+    let gone = false
+    const own = `/ext/${plugin}/`
+    const host: PluginPageHost = {
+      get path() {
+        return current.current.rest
+      },
+      navigate: next => current.current.go({ name: "plugin", plugin, panel: panel.id, rest: next.replace(/^\/+/, "") }),
+      request: (path, options) => request(path.startsWith("/") ? path : `${own}${path}`, options),
+      toast: (message, bad) => current.current.toast(message, bad),
+      role,
+    }
+
+    import(/* webpackIgnore: true */ panel.module)
+      .then((module: { default?: PluginPage; mount?: PluginPage }) => {
+        if (gone) return
+        const mount = module.mount ?? module.default
+        if (typeof mount !== "function") throw new Error("The page module exports no mount function.")
+        handle.current = mount(target, host) ?? null
+      })
+      .catch(error => {
+        if (!gone) setFailed(errorOf(error))
+      })
+
+    return () => {
+      gone = true
+      handle.current?.unmount?.()
+      handle.current = null
+      target.replaceChildren()
+    }
+  }, [plugin, panel.id, panel.module, role])
+
+  useEffect(() => {
+    handle.current?.update?.(rest)
+  }, [rest])
+
+  if (!panel.module) return <Note kind="warn">This panel does not declare a module to load.</Note>
+  return (
+    <>
+      {failed ? <Note kind="warn">{`This screen could not load: ${failed}`}</Note> : null}
+      <div ref={element} className="pluginpage" />
+    </>
+  )
+}
+
 // Plugins cannot ship React into a bundle that was built before they existed,
-// so they describe panels declaratively and this renders them. See
-// src/plugins/define.ts#PluginPanel.
+// so they describe panels declaratively and this renders them — or, for a
+// "page", import the plugin's own module. See src/plugins/define.ts#PluginPanel.
 const PluginPanelView = ({
   plugin,
   panel,
@@ -10276,6 +10357,14 @@ const App = () => {
   const websiteNav = websiteNavigation(types, visualPages)
   const pluginCollections = types.filter(t => t.ownerPlugin)
   const enabledPlugins = plugins.filter(p => p.enabled && p.panels.length > 0)
+  // What the navigation offers this person. A page panel names its own least
+  // role; every other kind configures the plugin, which is an admin's job.
+  const pluginPanels = enabledPlugins.flatMap(plugin =>
+    plugin.panels
+      // collection panels are listed above by content type.
+      .filter(panel => panel.kind !== "collection" && hasRole(me.role, panelRole(panel)))
+      .map(panel => ({ plugin, panel })),
+  )
 
   const nav = (target: Route, label: string, Icon: typeof FileText, count?: number) => {
     const on =
@@ -10399,10 +10488,31 @@ const App = () => {
           />
         )
       case "plugin": {
-        if (!hasRole(me.role, "admin")) return <Note kind="warn">An admin manages plugin settings.</Note>
         const plugin = plugins.find(p => p.name === route.plugin)
         const panel = plugin?.panels.find(p => p.id === route.panel)
-        if (!plugin || !panel) return <Note kind="warn">That plugin panel is not available.</Note>
+        if (!plugin || !panel || !plugin.enabled) {
+          return hasRole(me.role, "admin") ? (
+            <Note kind="warn">That plugin panel is not available.</Note>
+          ) : (
+            <Note kind="warn">An admin manages plugin settings.</Note>
+          )
+        }
+        if (!hasRole(me.role, panelRole(panel))) {
+          return <Note kind="warn">Your role does not include this screen.</Note>
+        }
+        if (panel.kind === "page") {
+          return (
+            <PagePanel
+              key={`${plugin.name}/${panel.id}`}
+              plugin={plugin.name}
+              panel={panel}
+              rest={route.rest ?? ""}
+              role={me.role}
+              go={go}
+              toast={toast}
+            />
+          )
+        }
         return <PluginPanelView plugin={plugin} panel={panel} types={types} go={go} toast={toast} />
       }
       case "settings":
@@ -10525,7 +10635,7 @@ const App = () => {
             </details>
           ) : null}
 
-          {(hasRole(me.role, "admin") && enabledPlugins.length > 0) || pluginCollections.length > 0 ? (
+          {pluginPanels.length > 0 || pluginCollections.length > 0 ? (
             <details
               className="navgroup navsection"
               key={`tools-${route.name === "plugin" || ((route.name === "collection" || route.name === "editor") && pluginCollections.some(type => type.name === route.type))}`}
@@ -10543,20 +10653,15 @@ const App = () => {
                   FileText,
                 ),
               )}
-              {hasRole(me.role, "admin")
-                ? enabledPlugins.flatMap(plugin =>
-                    plugin.panels
-                      // collection panels are listed above by content type.
-                      .filter(panel => panel.kind !== "collection")
-                      .map(panel =>
-                        nav(
-                          { name: "plugin", plugin: plugin.name, panel: panel.id },
-                          `${plugin.label}: ${panel.label}`,
-                          ICONS[panel.icon ?? ""] ?? Blocks,
-                        ),
-                      ),
-                  )
-                : null}
+              {pluginPanels.map(({ plugin, panel }) =>
+                nav(
+                  { name: "plugin", plugin: plugin.name, panel: panel.id },
+                  // A page is a screen in its own right, so it is named as one
+                  // rather than as a setting of the plugin it came from.
+                  panel.kind === "page" ? panel.label : `${plugin.label}: ${panel.label}`,
+                  ICONS[panel.icon ?? ""] ?? Blocks,
+                ),
+              )}
             </details>
           ) : null}
 

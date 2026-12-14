@@ -9,9 +9,14 @@ export type {
   PluginGuide,
   PluginGuidePart,
   PluginGuideStep,
+  PluginPage,
+  PluginPageHandle,
+  PluginPageHost,
+  PluginPageRole,
   PluginPanel,
   PluginSetting,
   PluginStats,
   PluginTaxonomy,
 } from "./define.ts"
 export { definePlugin } from "./define.ts"
+export { pageModule } from "./page.ts"

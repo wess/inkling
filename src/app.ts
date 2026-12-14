@@ -70,6 +70,10 @@ export type InklingOptions = {
   adminBase?: string
   migrationsDir?: string
   pluginDir?: string
+  // The host's own plugins, loaded after `pluginDir` — added to the bundled
+  // set rather than replacing it, and a plugin here replaces a bundled one of
+  // the same name. Absolute, or relative to the Inkling package like pluginDir.
+  sitePluginDir?: string
   // Mints a delivery key under this name for an in-process consumer. Keys are
   // stored only as a hash, so this re-mints on every boot rather than
   // recovering the previous secret — see ensureNamedKey.
@@ -167,8 +171,10 @@ export const createInkling = async (options: InklingOptions = {}): Promise<Inkli
   // 4. Plugins register their hooks and routes before the router is built. The
   // route list is resolved per-request through pluginDispatch, so enabling a
   // plugin later does not need a restart.
-  const pluginDir = fromRoot(options.pluginDir ?? config.pluginDir)
-  const registry = await createRegistry(db, hooks, pluginDir, adminBase === "/" ? "" : adminBase)
+  const pluginDirs = [options.pluginDir ?? config.pluginDir, options.sitePluginDir]
+    .filter((dir): dir is string => Boolean(dir))
+    .map(fromRoot)
+  const registry = await createRegistry(db, hooks, pluginDirs, adminBase === "/" ? "" : adminBase)
 
   // Auto-enable on a fresh install so a new instance boots with the intended
   // baseline rather than an empty plugin list.
@@ -219,7 +225,7 @@ export const createInkling = async (options: InklingOptions = {}): Promise<Inkli
       ...agentRoutes(db, registry, surfaces, options.visual ?? {}, options.website),
       ...socialRoutes(db, store, hooks),
       ...realtime.routes,
-      ...pluginRoutes(db, hooks, registry, pluginDir),
+      ...pluginRoutes(db, hooks, registry),
     ]),
 
     get(

@@ -190,12 +190,14 @@ export type PluginPanel = {
   id: string
   label: string
   icon?: string
-  kind: "settings" | "collection" | "table" | "stats" | "connections" | "guide"
+  kind: "settings" | "collection" | "table" | "stats" | "connections" | "guide" | "page"
   contentType?: string
   endpoint?: string
   columns?: { key: string; label: string }[]
   ranges?: number[]
   description?: string
+  module?: string
+  role?: "author" | "editor" | "admin"
 }
 
 // Mirrors PluginStats in src/plugins/define.ts. Values arrive pre-formatted —
