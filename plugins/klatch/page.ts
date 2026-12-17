@@ -298,11 +298,13 @@ export const mount: PluginPage = (target, host) => {
 
   void run(load).then(() => {
     if (gone || !connected || status.textContent !== "Loading Klatch…") return
-    if (host.path === "connected") message("Social account connected.", "ok")
-    else if (host.path === "canceled") message("Connection canceled.")
-    else if (host.path === "problem")
+    const result = host.path
+    if (["connected", "canceled", "problem", "choose"].includes(result)) host.navigate("")
+    if (result === "connected") message("Social account connected.", "ok")
+    else if (result === "canceled") message("Connection canceled.")
+    else if (result === "problem")
       message("The provider could not connect this account. Check your account permissions and try again.", "warn")
-    else if (host.path === "choose" && !pages.length)
+    else if (result === "choose" && !pages.length)
       message("The Facebook Page choice expired. Connect Facebook again.", "warn")
     else message("")
   })

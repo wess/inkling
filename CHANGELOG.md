@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.28.1 — 2026-12-17
+
+### Fixed
+
+- Klatch clears the connection callback address after returning to the
+  dashboard, so reloading after choosing a Facebook Page shows current status.
+
 ## 1.28.0 — 2026-12-17
 
 ### Added
