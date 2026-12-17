@@ -293,6 +293,30 @@ test("authorization code is single-use and issues a role-limited, audience-bound
     expect(JSON.parse(row?.grants ?? "[]")).toContain("content.publish")
     expect(JSON.parse(row?.grants ?? "[]")).not.toContain("settings.manage")
     expect((await exchange()).status).toBe(400)
+
+    // An hour's access, renewed with a refresh token that works once.
+    const issued = token as unknown as { access_token: string; refresh_token: string; expires_in: number }
+    expect(issued.expires_in).toBe(3600)
+    expect(issued.refresh_token).toStartWith("inkrfr_")
+    const refresh = (value: string) =>
+      handle(
+        new Request("http://localhost/mcp/token", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: value, client_id: CLIENT }),
+        }),
+      )
+    const renewed = await refresh(issued.refresh_token)
+    expect(renewed.status).toBe(200)
+    const next = (await renewed.json()) as { access_token: string; refresh_token: string }
+    expect(next.refresh_token).not.toBe(issued.refresh_token)
+    expect((await refresh(issued.refresh_token)).status).toBe(400)
+    const keys = await db.all<{ hashed_key: string }>(from(agentKeys).select("hashed_key"))
+    expect(keys.map(key => key.hashed_key)).toEqual([await sha256(next.access_token)])
+
+    // Unused for sixty days, the connection is over.
+    await db.execute(from(agentKeys).update({ renewed_at: new Date(Date.now() - 61 * 86_400_000).toISOString() }))
+    expect((await refresh(next.refresh_token)).status).toBe(400)
   } finally {
     await db.close()
   }
@@ -395,6 +419,11 @@ test("a linked account can call a read tool through the remote bridge", async ()
       grants: ["content.read"],
     })
     expect((await call("update_entry", { id: "anything", data: {} })).result.isError).toBe(true)
+
+    // The same token straight at the admin API, without the bridge's pass.
+    const direct = await fetch(new URL("/api/types", resource), { headers: { authorization: `Bearer ${key}` } })
+    expect(direct.status).toBe(401)
+    expect(((await direct.json()) as { code: string }).code).toBe("MCP_ONLY")
     const keyHash = await sha256(key)
     await db.execute(
       from(agentKeys)
@@ -404,6 +433,66 @@ test("a linked account can call a read tool through the remote bridge", async ()
     expect((await call("list_types")).result._meta?.["mcp/www_authenticate"]).toBeDefined()
   } finally {
     server.stop(true)
+    await db.close()
+  }
+})
+
+test("Claude and desktop apps register themselves; anything else is refused", async () => {
+  const db = connect({ driver: "sqlite", path: ":memory:" })
+  await up(db, "./migrations")
+  try {
+    const handle = router(...oauthRoutes(db, async () => false))
+    const register = (body: unknown) =>
+      handle(
+        new Request("http://localhost/mcp/register", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+      )
+    const metadata = (await (
+      await handle(new Request("http://localhost/.well-known/oauth-authorization-server"))
+    ).json()) as Record<string, unknown>
+    expect(metadata.registration_endpoint).toBe(`${new URL(resource).origin}/mcp/register`)
+    expect(metadata.grant_types_supported).toContain("refresh_token")
+
+    expect((await register({ redirect_uris: ["https://evil.example/callback"] })).status).toBe(400)
+    expect((await register({ redirect_uris: ["https://claude.ai/api/mcp/auth_callback?x=1"] })).status).toBe(400)
+    expect((await register({ redirect_uris: [] })).status).toBe(400)
+
+    const claude = (await (
+      await register({ client_name: "ChatGPT (honest)", redirect_uris: ["https://claude.ai/api/mcp/auth_callback"] })
+    ).json()) as { client_id: string }
+    const authorize = (client: string, redirect: string) =>
+      handle(
+        new Request(
+          `http://localhost/mcp/authorize?${new URLSearchParams({
+            response_type: "code",
+            client_id: client,
+            redirect_uri: redirect,
+            code_challenge_method: "S256",
+            code_challenge: "a".repeat(43),
+            resource,
+          })}`,
+        ),
+      )
+    const page = await authorize(claude.client_id, "https://claude.ai/api/mcp/auth_callback")
+    expect(page.status).toBe(200)
+    // Named from the callback, not from what the app called itself.
+    const html = await page.text()
+    expect(html).toContain("your Claude account")
+    expect(html).not.toContain("honest")
+    expect((await authorize(claude.client_id, "https://chatgpt.com/connector_platform_oauth_redirect")).status).toBe(
+      400,
+    )
+
+    // A desktop app gets a fresh port each time it signs in.
+    const desktop = (await (
+      await register({ client_name: "Claude Code", redirect_uris: ["http://localhost:51234/callback"] })
+    ).json()) as { client_id: string }
+    expect((await authorize(desktop.client_id, "http://localhost:60001/callback")).status).toBe(200)
+    expect((await authorize(desktop.client_id, "http://localhost:60001/elsewhere")).status).toBe(400)
+  } finally {
     await db.close()
   }
 })

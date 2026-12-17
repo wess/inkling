@@ -121,10 +121,18 @@ const snapshot = async (db: Connection, entry: EntryRow, authorId: string | null
   )
 }
 
-// An author may only touch their own entries; editor and above may touch any.
-const assertMayEdit = (identity: Identity, row: EntryRow): void => {
+// An author may only touch their own entries, and only while they are off the
+// website; editor and above may touch any. Publishing is the editor's call, and
+// a published or scheduled entry is one an editor already made that call on:
+// letting its author rewrite the data, restore an old revision, or take it
+// down afterwards would change the live site without anyone who may publish
+// seeing it. `inTrash` is the restore path, which always lands as a draft.
+const assertMayEdit = (identity: Identity, row: EntryRow, inTrash = false): void => {
   if (allows(identity, can.publishContent)) return
   if (row.author_id !== identity.id) throw forbidden("You can only change entries you authored", { code: "NOT_YOURS" })
+  if (!inTrash && (row.status === "published" || row.status === "scheduled")) {
+    throw forbidden("This entry is on the website. An editor has to change it.", { code: "LIVE_ENTRY" })
+  }
 }
 
 // Who the entry is credited to. Absent an explicit `authorId` the existing
@@ -893,7 +901,7 @@ export const entryRoutes = (db: Connection, hooks: Hooks): Route[] => {
         )
         if (!row) throw notFound("Entry not found in trash")
         const identity = auth(c)
-        assertMayEdit(identity, row)
+        assertMayEdit(identity, row, true)
 
         // Something may have claimed the slug while this sat in the trash.
         const slug = await uniqueSlug(db, row.content_type_id, row.locale, row.slug, row.id)

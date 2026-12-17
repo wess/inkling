@@ -41,6 +41,15 @@ export const mcpOauthCodes = defineSchema("mcp_oauth_codes", {
   expires_at: column.text(),
 })
 
+// Apps that registered themselves (RFC 7591). ChatGPT can instead publish a
+// client document at its own URL, which needs no row here.
+export const mcpOauthClients = defineSchema("mcp_oauth_clients", {
+  id: column.text().primaryKey(),
+  name: column.text(),
+  redirect_uris: column.text(),
+  created_at: column.text(),
+})
+
 // A content type is a user-defined shape. `fields` holds the ordered field
 // definitions (see src/fields) as JSON. `owner_plugin` is set when a plugin
 // declared the type, which makes it read-only in the UI and lets disabling the
@@ -180,6 +189,9 @@ export const agentKeys = defineSchema("agent_keys", {
   expires_at: column.text(),
   revoked_at: column.text().nullable(),
   audience: column.text().nullable(),
+  hashed_refresh: column.text().nullable(),
+  client_id: column.text().nullable(),
+  renewed_at: column.text().nullable(),
 })
 
 export const webhooks = defineSchema("webhooks", {

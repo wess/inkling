@@ -1949,7 +1949,10 @@ const Editor = ({
   const [failure, setFailure] = useState("")
   const [action, setAction] = useState(false)
   const saveLock = useRef(false)
-  const mayEdit = canEdit && (!entry || canPublish || entry.authorId === identityId)
+  // A page on the website, or scheduled for it, is an editor's to change; the
+  // server refuses an author's save there, so the controls say so up front.
+  const liveForEditors = !!entry && !canPublish && (entry.status === "published" || entry.status === "scheduled")
+  const mayEdit = canEdit && !liveForEditors && (!entry || canPublish || entry.authorId === identityId)
   const locked = saving || action || sharedSaving || (mayEdit && !!draft.recovery)
 
   useEffect(() => {
@@ -2267,6 +2270,14 @@ const Editor = ({
           ) : null}
         </div>
       </div>
+
+      {liveForEditors ? (
+        <Note kind="info">
+          {entry?.status === "scheduled"
+            ? "This page is scheduled to go on the website. Ask an editor to change it."
+            : "This page is on the website. Ask an editor to change it."}
+        </Note>
+      ) : null}
 
       {draft.recovery && mayEdit ? (
         <Note kind="warn">
@@ -8965,12 +8976,14 @@ const swap = (ids: readonly string[], id: string, by: -1 | 1): string[] => {
 
 const SocialComposer = ({
   id,
+  meId,
   canSend,
   canConnect,
   go,
   toast,
 }: {
   id: string | null
+  meId: string
   canSend: boolean
   canConnect: boolean
   go: (route: Route) => void
@@ -9158,7 +9171,9 @@ const SocialComposer = ({
 
   const sent = post?.targets.filter(target => target.status === "posted") ?? []
   const failed = post?.targets.filter(target => target.status === "failed") ?? []
-  const locked = post?.status === "publishing"
+  // Another author's post is read-only here; the server refuses the save anyway.
+  const theirs = !!post && !canSend && post.createdBy !== meId
+  const locked = post?.status === "publishing" || theirs
 
   return (
     <>
@@ -9169,7 +9184,7 @@ const SocialComposer = ({
         <h2 style={{ marginLeft: 4 }}>{post ? post.title : "New post"}</h2>
         {post ? <SocialStatus status={post.status} /> : null}
         <div className="row rowend">
-          {post ? (
+          {post && !theirs ? (
             <button
               type="button"
               className="btn ghost sm danger"
@@ -9186,7 +9201,9 @@ const SocialComposer = ({
         </div>
       </div>
 
-      {locked ? (
+      {theirs ? (
+        <Note kind="info">Another author wrote this post. Only they or an editor can change it.</Note>
+      ) : locked ? (
         <Note kind="info">This post is going out right now. It cannot be edited until it finishes.</Note>
       ) : null}
 
@@ -10578,6 +10595,7 @@ const App = () => {
         return (
           <SocialComposer
             id={route.id}
+            meId={me.id}
             canSend={hasRole(me.role, "editor")}
             canConnect={hasRole(me.role, "admin")}
             go={go}

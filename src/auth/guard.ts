@@ -6,6 +6,7 @@ import { forbidden, pipe, unauthorized } from "@wess/atlas/server"
 import { findAgentKey, grantsOf, looksLikeAgentKey, touchAgentKey } from "../agents/verify.ts"
 import { config } from "../config/index.ts"
 import { sha256 } from "../ids/index.ts"
+import { PASS_HEADER, passFor } from "../mcp/pass.ts"
 import { sessions, users } from "../schema/index.ts"
 import { clientIp } from "../security/index.ts"
 import { now } from "../time/index.ts"
@@ -100,6 +101,11 @@ const agentIdentity = async (db: Connection, c: Conn, bearer: string): Promise<I
   // describes our own key material to whoever is guessing.
   if (!row || row.revoked_at !== null || row.expires_at <= now()) {
     throw unauthorized("Agent key is not valid", { code: "BAD_AGENT_KEY" })
+  }
+  // A connected app's token is for /mcp. Here it is only honoured from the
+  // bridge that /mcp started for this very key; see src/mcp/pass.ts.
+  if (row.audience !== null && !passFor(c.headers.get(PASS_HEADER) ?? "", row.id)) {
+    throw unauthorized("This connection works only through /mcp", { code: "MCP_ONLY" })
   }
 
   const user = await liveUser(db, row.user_id)

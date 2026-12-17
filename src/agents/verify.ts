@@ -24,7 +24,22 @@ export type AgentKeyRow = {
   expires_at: string
   revoked_at: string | null
   audience: string | null
+  hashed_refresh: string | null
+  client_id: string | null
+  renewed_at: string | null
 }
+
+// A connected app renews its hour-long token with a refresh token; left unused
+// this long, the connection lapses and the app has to sign in again.
+export const CONNECTION_IDLE_MS = 60 * 86_400_000
+
+// When a credential stops working. For a pasted key, its expiry. For a
+// connected app, the access token's hour is not the answer a person wants —
+// the connection lives as long as the app keeps renewing it.
+export const lapsesAt = (row: Pick<AgentKeyRow, "expires_at" | "hashed_refresh" | "renewed_at">): string =>
+  row.hashed_refresh !== null && row.renewed_at !== null
+    ? new Date(Date.parse(row.renewed_at) + CONNECTION_IDLE_MS).toISOString()
+    : row.expires_at
 
 export const looksLikeAgentKey = (value: string): boolean => value.startsWith(`${AGENT_PREFIX}_`)
 

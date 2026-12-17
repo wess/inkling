@@ -221,6 +221,45 @@ test("an author's edit to a scheduled post sends it back for approval", async ()
   expect(edited.scheduledAt).toBeNull()
 })
 
+test("an author changes only their own posts; an editor changes anyone's", async () => {
+  const first = await setup("author")
+  const account = await first.connectAccount("x")
+  const created = (await (
+    await first.call("POST", "/social/posts", { caption: "mine", targets: [{ accountId: account.id }] })
+  ).json()) as { id: string }
+
+  const as = async (role: "author" | "editor") => {
+    const user = await createUser(first.db, {
+      email: `other-${role}@example.com`,
+      name: role,
+      password: "a secure password",
+      role,
+    })
+    const session = await issueSession(first.db, user, { ip: "127.0.0.1", userAgent: "tests" })
+    const handle = router(...socialRoutes(first.db, store, first.hooks))
+    return (method: string, body?: unknown) =>
+      handle(
+        new Request(`http://localhost/social/posts/${created.id}`, {
+          method,
+          headers: {
+            authorization: `Bearer ${session.token}`,
+            ...(body === undefined ? {} : { "content-type": "application/json" }),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+      )
+  }
+
+  const other = await as("author")
+  expect((await other("GET")).status).toBe(200)
+  expect((await other("PUT", { caption: "not yours", targets: [{ accountId: account.id }] })).status).toBe(403)
+  expect((await other("DELETE")).status).toBe(403)
+
+  const editor = await as("editor")
+  expect((await editor("PUT", { caption: "tidied", targets: [{ accountId: account.id }] })).status).toBe(200)
+  expect((await editor("DELETE")).status).toBe(200)
+})
+
 test("scheduling refuses a time that has already passed", async () => {
   const { call, connectAccount } = await setup()
   const account = await connectAccount("x")

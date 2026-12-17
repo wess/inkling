@@ -40,12 +40,18 @@ For Codex in the desktop app, open **Settings → MCP servers → Add server**, 
 **Streamable HTTP**, enter the URL, save, restart, and authenticate. Use `/mcp` in
 the composer to verify connectivity. For ChatGPT chats, enable Developer mode
 under **Settings → Security and login**, create a personal plugin with the URL,
-install it, and select it with `@` in a Work chat. These are separate setup paths.
+install it, and select it with `@` in a Work chat. For Claude, add a custom
+connector under **Settings → Connectors** with the URL. For Claude Code, run
+`claude mcp add --transport http inkling <url>` and authenticate from `/mcp`.
+These are separate setup paths.
 The account-linking page asks the person
 to sign in to that Inkling site. The resulting connection acts as that account,
-is limited to the content tools and the account's current role, and appears as
-**ChatGPT connection** under Agent keys. Revoking that key cuts off the link.
-The link expires after 90 days; connect again when prompted.
+is limited to the content tools and the account's current role, and appears
+under Agent keys named for the app (**ChatGPT connection**, **Claude
+connection**, or the desktop app's name). Revoking that key cuts off the link.
+The app renews its access every hour on its own; a connection unused for 60
+days lapses, and the app asks you to sign in again. The connection's token works
+only through `/mcp`, not against the admin API directly.
 
 Unlike Inky's proposals in the admin, MCP write tools save through the admin API
 when called. Review a write before allowing it, then read the result back.

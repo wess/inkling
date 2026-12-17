@@ -409,3 +409,58 @@ test("entry pickers can resolve an exact slug without matching similarly named e
   expect(result.meta.total).toBe(1)
   await db.close()
 })
+
+test("an author's own entry is theirs to change only until an editor publishes it", async () => {
+  const { db, call } = await setup()
+  const writer = await createUser(db, {
+    email: "writer@example.com",
+    name: "Writer",
+    password: "another secure password",
+    role: "author",
+  })
+  const session = await issueSession(db, writer, { ip: "127.0.0.1", userAgent: "tests" })
+  const handle = router(
+    ...entryRoutes(
+      db,
+      createHooks(() => {}),
+    ),
+  )
+  const asWriter = (method: string, path: string, body?: unknown) =>
+    handle(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${session.token}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+    )
+
+  const created = (await (await asWriter("POST", "/types/article/entries", { title: "Mine" })).json()) as any
+  expect((await asWriter("PUT", `/entries/${created.id}`, { title: "Still a draft" })).status).toBe(200)
+
+  // The editor approves it as it stands.
+  expect((await call("POST", `/entries/${created.id}/publish`)).status).toBe(200)
+  const [revision] = await db.all<{ id: string }>(from(revisions).where(q => q("entry_id").equals(created.id)))
+
+  // Every way of changing the live page afterwards is the editor's.
+  for (const [method, path, body] of [
+    ["PUT", `/entries/${created.id}`, { title: "Rewritten after approval" }],
+    ["POST", `/entries/${created.id}/status`, { status: "draft" }],
+    ["DELETE", `/entries/${created.id}`, undefined],
+    ["POST", `/revisions/${revision?.id}/restore`, undefined],
+  ] as const) {
+    const response = await asWriter(method, path, body)
+    expect({ path, method, status: response.status }).toEqual({ path, method, status: 403 })
+    expect(((await response.json()) as any).code).toBe("LIVE_ENTRY")
+  }
+
+  const live = await db.one<{ title: string; status: string }>(from(entries).where(q => q("id").equals(created.id)))
+  expect(live).toMatchObject({ title: "Still a draft", status: "published" })
+
+  // Taken back off the website, it is the author's again.
+  expect((await call("POST", `/entries/${created.id}/unpublish`)).status).toBe(200)
+  expect((await asWriter("PUT", `/entries/${created.id}`, { title: "Back to me" })).status).toBe(200)
+  await db.close()
+})

@@ -49,6 +49,11 @@ import { skillCatalog, skillResource } from "../src/mcp/skills.ts"
 
 const BASE = process.env.INKLING_URL ?? ""
 const KEY = process.env.INKLING_KEY ?? ""
+// Set only when /mcp started this process for a connected app; the admin API
+// accepts that app's token from here and nowhere else (src/mcp/pass.ts).
+const BRIDGE: Record<string, string> = process.env.INKLING_BRIDGE
+  ? { "x-inkling-bridge": process.env.INKLING_BRIDGE }
+  : {}
 const DESCRIBE = process.env.INKLING_MCP_DESCRIBE === "1"
 const REMOTE = process.env.INKLING_MCP_REMOTE === "1"
 // Narrows further than the key does — for pointing an agent at production to
@@ -109,6 +114,7 @@ const call = async <T>(path: string, init: CallInit = {}): Promise<T> => {
     method,
     headers: {
       authorization: `Bearer ${KEY}`,
+      ...BRIDGE,
       ...(init.body === undefined ? {} : { "content-type": "application/json" }),
     },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -482,7 +488,7 @@ const TOOLS: readonly Tool[] = [
       // content-type header is left to FormData rather than spelled here.
       const response = await fetch(new URL(`${API}/media`, BASE), {
         method: "POST",
-        headers: { authorization: `Bearer ${KEY}` },
+        headers: { authorization: `Bearer ${KEY}`, ...BRIDGE },
         body: form,
       })
 

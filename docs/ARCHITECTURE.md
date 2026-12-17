@@ -45,6 +45,22 @@ these static files, including import digests, and never account content. Tool
 calls still require the linked account. Legacy HTTP protocol headers stay in
 the legacy bridge rather than becoming modern per-request metadata.
 
+Connected apps follow foreman's model. ChatGPT, Claude, and desktop apps on
+loopback (Claude Code, Codex) may connect; ChatGPT can publish a client
+document, and the rest register at `/mcp/register` (RFC 7591), which accepts
+only those apps' callbacks (`src/mcp/apps.ts`). A connection is named from its
+callback, never from the name the app registered, so a lookalike cannot pass
+as ChatGPT. It is an agent key with an hour's access token and a refresh token
+that changes on every use; unused for 60 days, it lapses.
+
+Its token is for `/mcp` only. The bridge reaches the admin API over HTTP with
+that token, so the guard refuses an audience-bound key unless the request also
+carries the bridge's pass (`src/mcp/pass.ts`): a random value held in this
+process's memory, bound to that one key, alive only for that bridge run. A
+leaked connector token is therefore worth nothing against `/api`, and the
+pass never leaves the server. One process per site is what makes memory the
+right place for it.
+
 Every request that reaches the bridge starts a `bun` process, and only
 `tools/call` needs a linked account, so anonymous requests are held to 30 a
 minute per address and 4 bridge processes at once (linked connectors to 16).

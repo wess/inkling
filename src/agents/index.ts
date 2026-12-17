@@ -25,7 +25,7 @@ import { agentKeys, users } from "../schema/index.ts"
 import { clientIp, createAudit, createRateLimit, userAgent } from "../security/index.ts"
 import { now, parseIso } from "../time/index.ts"
 import type { AgentKeyRow } from "./verify.ts"
-import { AGENT_PREFIX, grantsOf } from "./verify.ts"
+import { AGENT_PREFIX, grantsOf, lapsesAt } from "./verify.ts"
 
 // Handing a machine the run of the site, on terms.
 //
@@ -65,11 +65,11 @@ const present = (row: AgentKeyRow) => ({
   createdAt: row.created_at,
   lastUsedAt: row.last_used_at,
   lastIp: row.last_ip,
-  expiresAt: row.expires_at,
+  expiresAt: lapsesAt(row),
   revokedAt: row.revoked_at,
   // Computed rather than stored: a key stops working the moment its deadline
   // passes, and a list that still called it "active" would be lying.
-  active: row.revoked_at === null && row.expires_at > now(),
+  active: row.revoked_at === null && lapsesAt(row) > now(),
 })
 
 // Grants must be named explicitly. There is no "everything" shorthand on
@@ -232,6 +232,9 @@ export const agentKeyRoutes = (db: Connection): Route[] => {
           expires_at: expiresAt,
           revoked_at: null,
           audience: null,
+          hashed_refresh: null,
+          client_id: null,
+          renewed_at: null,
         }
 
         await db.execute(from(agentKeys).insert(row))

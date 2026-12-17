@@ -1,7 +1,19 @@
 import type { Connection } from "@wess/atlas/db/query"
 import { from } from "@wess/atlas/db/query"
 import type { Conn, Route } from "@wess/atlas/server"
-import { badRequest, del, get, json, notFound, parseJson, pipeline, post, put, redirect } from "@wess/atlas/server"
+import {
+  badRequest,
+  del,
+  forbidden,
+  get,
+  json,
+  notFound,
+  parseJson,
+  pipeline,
+  post,
+  put,
+  redirect,
+} from "@wess/atlas/server"
 import { allows, auth, requireAuth, requireCan } from "../auth/guard.ts"
 import { can } from "../auth/roles.ts"
 import { config } from "../config/index.ts"
@@ -95,6 +107,13 @@ const webUrl = (value: string): { ok: true } | { ok: false; reason: string } => 
   } catch {
     return { ok: false, reason: "must be an absolute http(s) URL" }
   }
+}
+
+// An author's posts are their own; an editor may change anyone's. Reading stays
+// open to every author, since a team composing together needs to see the queue.
+const assertMayCompose = (c: Conn, row: PostRow): void => {
+  if (allows(auth(c), can.publishSocial)) return
+  if (row.created_by !== auth(c).id) throw forbidden("You can only change posts you wrote", { code: "NOT_YOURS" })
 }
 
 const SENT = new Set(["posted", "partial", "failed"])
@@ -240,6 +259,7 @@ export const socialRoutes = (db: Connection, store: StorageDriver, hooks: Hooks)
       "/social/posts/:id",
       composingJson(async c => {
         const existing = await load(db, String(c.params.id ?? ""))
+        assertMayCompose(c, existing)
         const input = schedulable(c, readInput(body(c)), existing)
         return json(c, 200, await one(db, await updatePost(db, store, existing, input)))
       }),
@@ -249,6 +269,7 @@ export const socialRoutes = (db: Connection, store: StorageDriver, hooks: Hooks)
       "/social/posts/:id",
       composing(async c => {
         const row = await load(db, String(c.params.id ?? ""))
+        assertMayCompose(c, row)
         if (row.status === "publishing") throw badRequest("This post is going out right now", { code: "SOCIAL_BUSY" })
         await removePost(db, row.id)
         return json(c, 200, { deleted: true, id: row.id })

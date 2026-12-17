@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.26.0 — 2026-12-17
+
+### Added
+
+- Claude, Claude Code and other desktop apps can connect to a site's `/mcp`,
+  alongside ChatGPT and Codex. Apps register themselves at `/mcp/register`,
+  which accepts only ChatGPT's and Claude's callbacks and local ones. Each
+  connection is named from its callback, so an app cannot register under
+  another app's name. The desktop setup page covers Claude and Claude Code.
+
+### Changed
+
+- A connected app's token now works only through `/mcp`. The admin API refuses
+  it everywhere else (`MCP_ONLY`), so a leaked connector token no longer grants
+  the admin API.
+- Connections get an hour's access token and a refresh token that changes on
+  every use, in place of a 90-day token. A connection unused for 60 days
+  lapses. Connections made before this release keep working until their
+  90-day token expires, then the app asks to sign in again.
+- Authors can no longer change an entry that is published or scheduled. That
+  covers saving, changing its status, moving it to trash, restoring a
+  revision, and changing its terms. They get `LIVE_ENTRY`, and the editor tells
+  them to ask an editor. Once an editor takes it off the website, it is theirs
+  to change again.
+- Authors can change and delete only the social posts they wrote. Editors can
+  still change anyone's. Other authors' posts open read-only.
+
+### Install
+
+- Migration `00000020_mcpgrants` adds three nullable columns to `agent_keys`
+  and the `mcp_oauth_clients` table. It runs on boot.
+
 ## 1.25.1 — 2026-12-17
 
 ### Security

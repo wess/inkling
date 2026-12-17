@@ -197,8 +197,9 @@ returns the same answer as JSON.
 
 ### An agent working the site from outside
 
-For ordinary ChatGPT chats, add the site's HTTPS MCP URL under ChatGPT Plugins:
-`https://cms.yoursite.com/mcp`. The person signs in with their own Inkling
+For ordinary ChatGPT or Claude chats, add the site's HTTPS MCP URL as a ChatGPT
+plugin or a Claude custom connector: `https://cms.yoursite.com/mcp`. Claude Code
+and Codex take the same URL. The person signs in with their own Inkling
 account in the browser. The link follows that account's role and can be revoked
 under Agent keys. No local setup or copied key is required. The
 [School connection lesson](https://inkling.host/school/chatgpt) walks a new

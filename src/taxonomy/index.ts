@@ -280,9 +280,9 @@ export const taxonomyRoutes = (db: Connection, hooks?: Hooks): Route[] => {
       "/entries/:id/terms",
       assign(async c => {
         const entryId = c.params.id ?? ""
-        const entry = await db.one<{ id: string; author_id: string | null }>(
+        const entry = await db.one<{ id: string; author_id: string | null; status: string }>(
           from(entries)
-            .select("id", "author_id")
+            .select("id", "author_id", "status")
             .where(q => q("id").equals(entryId))
             .where(q => q("deleted_at").isNull()),
         )
@@ -290,6 +290,11 @@ export const taxonomyRoutes = (db: Connection, hooks?: Hooks): Route[] => {
         const identity = auth(c)
         if (!allows(identity, can.publishContent) && entry.author_id !== identity.id) {
           throw forbidden("You can only categorize entries you authored", { code: "NOT_YOURS" })
+        }
+        // Terms are part of what the website shows, so the same rule as editing:
+        // once an entry is published or scheduled, changing it is an editor's.
+        if (!allows(identity, can.publishContent) && (entry.status === "published" || entry.status === "scheduled")) {
+          throw forbidden("This entry is on the website. An editor has to change it.", { code: "LIVE_ENTRY" })
         }
 
         const raw = body(c).termIds

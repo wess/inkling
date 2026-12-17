@@ -7,6 +7,7 @@ import { sha256 } from "../ids/index.ts"
 import { bucketKey, clientIp, createRateLimit } from "../security/index.ts"
 import { now } from "../time/index.ts"
 import { oauthRoutes, resource } from "./oauth.ts"
+import { closePass, openPass } from "./pass.ts"
 import { setupRoutes } from "./setup.ts"
 
 type Rpc = {
@@ -34,24 +35,27 @@ const VERSION_META = "io.modelcontextprotocol/protocolVersion"
 const SCRIPT = new URL("../../scripts/mcp.ts", import.meta.url).pathname
 const challenge = `Bearer resource_metadata="${new URL("/.well-known/oauth-protected-resource", resource)}", error="invalid_token", error_description="Connect your Inkling account to continue"`
 
-const linked = async (db: Connection, bearer: string): Promise<boolean> => {
-  if (!looksLikeAgentKey(bearer)) return false
+// The key id of a live connector token for this site, or null.
+const linked = async (db: Connection, bearer: string): Promise<string | null> => {
+  if (!looksLikeAgentKey(bearer)) return null
   const row = await findAgentKey(db, await sha256(bearer))
-  return row !== null && row.audience === resource && row.revoked_at === null && row.expires_at > now()
+  return row !== null && row.audience === resource && row.revoked_at === null && row.expires_at > now() ? row.id : null
 }
 
-const bridge = async (request: Rpc, key = ""): Promise<Record<string, unknown> | null> => {
+const bridge = async (request: Rpc, key = "", keyId = ""): Promise<Record<string, unknown> | null> => {
   const modern = typeof (request.params?._meta as Record<string, unknown> | undefined)?.[VERSION_META] === "string"
   const setup =
     !modern && request.method !== "initialize"
       ? `${JSON.stringify({ jsonrpc: "2.0", id: "setup", method: "initialize", params: { protocolVersion: "2025-11-25" } })}\n`
       : ""
+  const pass = keyId ? openPass(keyId) : ""
   const child = Bun.spawn({
     cmd: [Bun.which("bun") ?? "bun", "run", SCRIPT],
     env: {
       PATH: Bun.env.PATH ?? "",
       INKLING_URL: config.publicUrl,
       INKLING_KEY: key,
+      INKLING_BRIDGE: pass,
       INKLING_MCP_DESCRIBE: key ? "0" : "1",
       INKLING_MCP_REMOTE: "1",
     },
@@ -73,6 +77,7 @@ const bridge = async (request: Rpc, key = ""): Promise<Record<string, unknown> |
     return lines.map(line => JSON.parse(line) as Record<string, unknown>).find(line => line.id === request.id) ?? null
   } finally {
     clearTimeout(timer)
+    if (pass) closePass(pass)
   }
 }
 
@@ -157,7 +162,8 @@ export const mcpRoutes = (db: Connection, adminBase = "/"): Route[] => {
 
       const header = c.request.headers.get("authorization") ?? ""
       const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : ""
-      const authorized = bearer !== "" && (await linked(db, bearer))
+      const keyId = bearer === "" ? null : await linked(db, bearer)
+      const authorized = keyId !== null
       if (rpc.method === "tools/call" && !authorized) return json(c, 200, denied(rpc.id))
 
       const lane = authorized ? "linked" : "anonymous"
@@ -184,7 +190,7 @@ export const mcpRoutes = (db: Connection, adminBase = "/"): Route[] => {
             }
       running[lane]++
       try {
-        const response = await bridge(request, authorized ? bearer : "")
+        const response = await bridge(request, authorized ? bearer : "", keyId ?? "")
         if (!response) return text(c, 202, "")
         return json(c, 200, secured(response))
       } catch (error) {
