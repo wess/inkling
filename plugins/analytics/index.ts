@@ -4,7 +4,7 @@ import { can } from "../../src/auth/roles.ts"
 import { corsAll } from "../../src/http/index.ts"
 import { requireApiKey } from "../../src/keys/index.ts"
 import { definePlugin } from "../../src/plugins/define.ts"
-import { clientIp, createRateLimit, userAgent } from "../../src/security/index.ts"
+import { bucketKey, clientIp, createRateLimit, userAgent } from "../../src/security/index.ts"
 import { now } from "../../src/time/index.ts"
 import { dayOf, isBot, prune, readBeacon, record, visitorKey } from "./ingest.ts"
 import { summarize } from "./report.ts"
@@ -107,7 +107,7 @@ export default definePlugin({
           const agent = typeof payload.ua === "string" ? payload.ua.slice(0, 512) : userAgent(request)
 
           const perMinute = await setting(ctx, "perMinutePerIp", 120)
-          const verdict = await limiter.check(`analytics:${ip}`, perMinute, 60)
+          const verdict = await limiter.check(`analytics:${bucketKey(ip)}`, perMinute, 60)
           if (!verdict.ok) {
             throw tooManyRequests("Too many beacons. Try again shortly.", {
               code: "RATE_LIMITED",

@@ -7,7 +7,7 @@ import { id } from "../../src/ids/index.ts"
 import { decodeObject, encode } from "../../src/json/index.ts"
 import { requireApiKey } from "../../src/keys/index.ts"
 import { definePlugin } from "../../src/plugins/define.ts"
-import { clientIp, createRateLimit, userAgent } from "../../src/security/index.ts"
+import { bucketKey, clientIp, createRateLimit, userAgent } from "../../src/security/index.ts"
 import { now } from "../../src/time/index.ts"
 
 // Demonstrates a plugin that owns a table (see ./migrations), exposes both a
@@ -88,7 +88,7 @@ export default definePlugin({
 
           const perHour = Number(await ctx.getSetting("perHourPerIp", 10)) || 10
           const ip = clientIp(c.request as Request & { peerIp?: string })
-          const verdict = await limiter.check(`forms:${form}:${ip}`, perHour, 3600)
+          const verdict = await limiter.check(`forms:${form}:${bucketKey(ip)}`, perHour, 3600)
           if (!verdict.ok) {
             throw tooManyRequests("Too many submissions. Try again later.", {
               code: "RATE_LIMITED",

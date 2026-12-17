@@ -483,14 +483,14 @@ const inkling = await createInkling({ adminBase: "/admin", website })</pre></div
         <tr><td><code>GET /api/social/networks</code></td><td>author</td><td>Every network Inkling can post to, its limits and options, and the accounts live on it. What the composer draws itself from.</td></tr>
         <tr><td><code>GET /api/social/posts</code></td><td>author</td><td>Paged, filtered by <code>?status=</code>.</td></tr>
         <tr><td><code>POST /api/social/posts</code></td><td>author</td><td>Creates a post and one target per account. Refuses anything a selected network would — see below.</td></tr>
-        <tr><td><code>PUT /api/social/posts/:id</code></td><td>author</td><td>A target that already posted keeps its copy and its link; the rest are rewritten.</td></tr>
+        <tr><td><code>PUT /api/social/posts/:id</code></td><td>author</td><td>A target that already posted keeps its copy and its link; the rest are rewritten. An author's edit to a scheduled post returns it to draft, so an editor approves what actually goes out.</td></tr>
         <tr><td><code>DELETE /api/social/posts/:id</code></td><td>author</td><td>Soft delete. What has already gone out stays on the networks.</td></tr>
         <tr><td><code>POST /api/social/posts/:id/schedule</code></td><td>editor</td><td>Takes <code>{ at }</code>. Refuses a time that has passed.</td></tr>
         <tr><td><code>POST /api/social/posts/:id/publish</code></td><td>editor</td><td>Sends now, and is also the retry — targets that already posted are skipped, transient failures back off automatically, and a manual retry overrides the backoff.</td></tr>
         <tr><td><code>POST /api/social/posts/:id/cancel</code></td><td>editor</td><td>Calls a scheduled post back to draft.</td></tr>
         <tr><td><code>GET /api/social/calendar</code></td><td>author</td><td>Everything scheduled in a window, from <code>?from=</code> for <code>?days=</code>.</td></tr>
         <tr><td><code>GET /api/social/settings</code></td><td>admin</td><td>Every network's developer app, where its credentials came from, and the walkthrough for its console. The secret is never in this payload — only its last four characters.</td></tr>
-        <tr><td><code>PUT /api/social/settings/:network</code></td><td>admin</td><td>Client id, secret, enabled switch, and endpoint overrides. An absent <code>clientSecret</code> keeps the stored one; an empty string clears it.</td></tr>
+        <tr><td><code>PUT /api/social/settings/:network</code></td><td>admin</td><td>Client id, secret, enabled switch, and endpoint overrides. An absent <code>clientSecret</code> keeps the stored one; an empty string clears it. A token URL on a private or loopback network is refused unless <code>WEBHOOK_ALLOW_PRIVATE</code> is set.</td></tr>
         <tr><td><code>DELETE /api/social/settings/:network</code></td><td>admin</td><td>Forgets the app. Accounts already connected with it keep working until their tokens lapse.</td></tr>
         <tr><td><code>GET /api/social/accounts</code></td><td>admin</td><td>Every network, whether an app is set up for it, and what is connected.</td></tr>
         <tr><td><code>POST /api/social/accounts/:network/start</code></td><td>admin</td><td>A consent URL, not a redirect — the caller is a fetch, and a 302 to a third party would be followed by the fetch rather than the address bar.</td></tr>
@@ -564,7 +564,7 @@ const inkling = await createInkling({ adminBase: "/admin", website })</pre></div
         <tr><td><code>SECRET</code></td><td>—</td><td>Signs sessions, seals credentials. 32+ characters, or production refuses to boot.</td></tr>
         <tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td>Must not be <code>development</code> in production.</td></tr>
         <tr><td><code>DELIVERY_ORIGINS</code></td><td>—</td><td>Browser origins allowed to call delivery. Server-to-server does not need it.</td></tr>
-        <tr><td><code>TRUSTED_PROXIES</code></td><td>—</td><td>CIDRs whose <code>X-Forwarded-For</code> is believed. <b>Set it behind a proxy</b> — unset, every request looks like it came from the proxy, and the per-IP login limit becomes one global bucket a single client can exhaust for everybody.</td></tr>
+        <tr><td><code>TRUSTED_PROXIES</code></td><td>—</td><td>CIDRs whose <code>X-Forwarded-For</code> is believed. The header is read from the right, skipping these. <b>Set it behind a proxy</b> — unset, every request looks like it came from the proxy, and the per-IP login limit becomes one global bucket a single client can exhaust for everybody.</td></tr>
         <tr><td><code>WEBHOOK_ALLOW_PRIVATE</code></td><td><code>false</code></td><td>Webhook targets on private, loopback, and link-local addresses are refused, and redirects are not followed. Turn it on only if your receiver really is internal.</td></tr>
       </tbody>
     </table>

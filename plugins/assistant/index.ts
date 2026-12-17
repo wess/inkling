@@ -21,7 +21,7 @@ import { decodeArray, decodeObject } from "../../src/json/index.ts"
 import { keyAllows, keyIdentity, requireApiKey } from "../../src/keys/index.ts"
 import { definePlugin } from "../../src/plugins/define.ts"
 import { publicAiSessions } from "../../src/schema/index.ts"
-import { clientIp, createAudit, createRateLimit, userAgent } from "../../src/security/index.ts"
+import { bucketKey, clientIp, createAudit, createRateLimit, userAgent } from "../../src/security/index.ts"
 import { siteSettings } from "../../src/settings/index.ts"
 import { now } from "../../src/time/index.ts"
 import { WIDGET } from "./widget.ts"
@@ -279,7 +279,7 @@ export default definePlugin({
       // the beacon, so it may name the real client the same way the analytics
       // plugin does — a key holder is a trusted server-side consumer.
       const perHour = Number(await ctx.getSetting("perHourPerIp", 30)) || 30
-      const verdict = await limiter.check(`assistant:${ip}`, perHour, 3600)
+      const verdict = await limiter.check(`assistant:${bucketKey(ip)}`, perHour, 3600)
       if (!verdict.ok) {
         throw tooManyRequests("Too many questions. Try again shortly.", {
           code: "RATE_LIMITED",

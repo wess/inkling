@@ -7,8 +7,7 @@ import { keyAllows } from "../keys/index.ts"
 // boundary because the transport changed, so the two audiences are separate
 // types and every payload is shaped for one of them explicitly.
 export type Audience =
-  | { readonly kind: "session"; readonly identity: Identity }
-  | { readonly kind: "key"; readonly identity: KeyIdentity }
+  { readonly kind: "session"; readonly identity: Identity } | { readonly kind: "key"; readonly identity: KeyIdentity }
 
 // Three topic shapes, each a different granularity:
 //   site            — instance-wide changes (settings, menus, plugins)

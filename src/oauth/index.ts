@@ -140,6 +140,9 @@ export const consentUrl = async <T extends object>(
 const send = async (url: string, fields: Record<string, string>, headers: Record<string, string>) => {
   const form = await fetch(url, {
     method: "POST",
+    // A token endpoint has no reason to redirect, and following one would
+    // carry the client secret to wherever it pointed.
+    redirect: "manual",
     headers: { ...headers, "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body: new URLSearchParams(fields).toString(),
   })
@@ -147,6 +150,7 @@ const send = async (url: string, fields: Record<string, string>, headers: Record
 
   return fetch(url, {
     method: "POST",
+    redirect: "manual",
     headers: { ...headers, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify(fields),
   })

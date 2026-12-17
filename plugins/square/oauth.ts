@@ -102,7 +102,7 @@ export const oauthRoutes = (ctx: PluginContext) => {
         .map(part => part.trim())
         .find(part => part.startsWith(`${cookieName}=`))
         ?.slice(cookieName.length + 1)
-      if (!pending || pending.plugin !== "square" || bound !== digest(raw)) return back("error")
+      if (pending?.plugin !== "square" || bound !== digest(raw)) return back("error")
       const claimed = await ctx.db.execute(
         from("square_oauth")
           .where(q => q("id").equals(digest(raw)))

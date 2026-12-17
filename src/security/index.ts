@@ -1,10 +1,12 @@
 import type { Connection } from "@wess/atlas/db/query"
 import { from, raw } from "@wess/atlas/db/query"
+import { addressKey } from "@wess/atlas/security"
 import { config } from "../config/index.ts"
 import { id } from "../ids/index.ts"
 import { encode } from "../json/index.ts"
 import { auditEvents, rateLimits } from "../schema/index.ts"
 import { now } from "../time/index.ts"
+import { isPrivateAddress } from "./address.ts"
 
 // atlas/security's limiter and audit logger expect TIMESTAMPTZ/SERIAL columns.
 // Inkling's schema is deliberately on TEXT ISO timestamps and TEXT uuids so one
@@ -144,13 +146,34 @@ const TRUSTED = config.trustedProxies.map(parseCidr).filter((v): v is { base: bi
 // blindly would let a client mint unlimited buckets.
 export const clientIp = (req: Request & { peerIp?: string }): string => {
   const peer = req.peerIp ?? ""
-  const trusted = peer !== "" && TRUSTED.some(cidr => inCidr(peer, cidr))
+  const trusted = peer !== "" && isTrusted(peer)
   if (!trusted) return peer
 
-  const forwarded = req.headers.get("x-forwarded-for") ?? ""
-  const first = forwarded.split(",")[0]?.trim()
-  return first || req.headers.get("x-real-ip") || peer
+  return forwardedClient(req.headers.get("x-forwarded-for") ?? "", isTrusted) || req.headers.get("x-real-ip") || peer
 }
+
+const isTrusted = (ip: string): boolean => TRUSTED.some(cidr => inCidr(ip, cidr))
+
+// Walked from the right. A proxy that appends (nginx's
+// $proxy_add_x_forwarded_for, most load balancers) leaves whatever the client
+// sent at the left, so the leftmost entry is the one value in the header an
+// attacker fully controls. The rightmost hop our proxies did not add is the
+// last address anyone we trust actually saw.
+export const forwardedClient = (header: string, trusted: (ip: string) => boolean): string => {
+  const hops = header
+    .split(",")
+    .map(hop => hop.trim())
+    .filter(Boolean)
+  for (let index = hops.length - 1; index >= 0; index--) {
+    const hop = hops[index] ?? ""
+    if (!trusted(hop)) return hop
+  }
+  return hops[0] ?? ""
+}
+
+// What a per-address rate limit keys on. An IPv6 client usually holds a whole
+// /64 and could otherwise take a fresh bucket per attempt; IPv4 is unchanged.
+export const bucketKey = (ip: string): string => (ip ? addressKey(ip) : "")
 
 export const userAgent = (req: Request): string => (req.headers.get("user-agent") ?? "").slice(0, 512)
 
@@ -166,25 +189,9 @@ export const userAgent = (req: Request): string => (req.headers.get("user-agent"
 // An operator with a genuinely internal receiver sets WEBHOOK_ALLOW_PRIVATE.
 // That is a decision worth making explicitly rather than a default worth having.
 
-const PRIVATE_V4 = [
-  /^127\./,
-  /^10\./,
-  /^192\.168\./,
-  /^169\.254\./,
-  /^172\.(1[6-9]|2\d|3[01])\./,
-  /^0\./,
-  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
-]
-
-export const isPrivateHost = (hostname: string): boolean => {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "")
-  if (host === "localhost" || host.endsWith(".localhost") || host === "::1" || host === "::") return true
-  if (PRIVATE_V4.some(pattern => pattern.test(host))) return true
-  // Unique-local and link-local IPv6, plus the v4-mapped forms of the above.
-  if (/^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host)) return true
-  if (host.startsWith("::ffff:")) return isPrivateHost(host.slice(7))
-  return false
-}
+// Literal addresses are parsed rather than pattern-matched; see ./address.ts
+// for the IPv4-mapped IPv6 bypass that changed this.
+export const isPrivateHost = isPrivateAddress
 
 // Resolves the name too, because "internal.example.com" pointing at 10.0.0.5 is
 // the same request as typing the address. It is not airtight — a name can

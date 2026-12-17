@@ -45,6 +45,12 @@ these static files, including import digests, and never account content. Tool
 calls still require the linked account. Legacy HTTP protocol headers stay in
 the legacy bridge rather than becoming modern per-request metadata.
 
+Every request that reaches the bridge starts a `bun` process, and only
+`tools/call` needs a linked account, so anonymous requests are held to 30 a
+minute per address and 4 bridge processes at once (linked connectors to 16).
+Over either limit the endpoint answers 429 with `retry-after` instead of
+spawning.
+
 They share one origin and are separated by path. Everything session-gated is
 mounted through `prefixed("/api", …)`; everything public keeps a root path,
 because those paths are pasted into other people's code — a media URL is stored
@@ -1161,9 +1167,28 @@ everywhere" work server-side. Every request re-reads the user, so a demoted or
 deleted account loses access immediately rather than at token expiry. An
 unrecognized role string falls back to `viewer` rather than being trusted.
 
-Login is rate-limited on two buckets — per account and per IP — so neither a
-single account nor a spraying host can be ground down. It does equal work
-whether or not the account exists, so it can't be used to enumerate accounts.
+Login is rate-limited on three buckets: 8 attempts per account *from one
+address*, 100 per account from anywhere, and 30 per address across accounts,
+all per 15 minutes. The tight one was once keyed on the account alone, which
+let anybody hold an owner's budget at zero with eight wrong passwords and lock
+them out of their own site without guessing anything; scoping it to the
+address costs an attacker nothing they had and gives the owner their login
+back. An IPv6 address is bucketed by its /64 (`bucketKey`), since one host
+usually holds the whole prefix. Login does equal work whether or not the
+account exists, so it can't be used to enumerate accounts.
+
+With `TRUSTED_PROXIES` set, `clientIp` walks `X-Forwarded-For` from the right
+and takes the first hop that is not one of ours. The leftmost entry is whatever
+the client sent, and an appending proxy keeps it, so reading from the left let
+a client pick its own rate-limit bucket.
+
+Outbound URLs an operator types (webhooks, a social network's token endpoint)
+go through `checkOutboundUrl`. `src/security/address.ts` parses literal
+addresses rather than pattern-matching them: WHATWG URL writes
+`[::ffff:127.0.0.1]` as `[::ffff:7f00:1]`, and a prefix check on the dotted
+form let a webhook reach loopback and the cloud metadata service. Token
+requests also refuse redirects, so a token endpoint cannot bounce the client
+secret somewhere else.
 
 Admins cannot create, edit, or promote above their own rank, and the last owner
 cannot be deleted. Admin-forced password resets update the hash and revoke the

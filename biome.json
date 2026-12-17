@@ -1,6 +1,10 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
-  "vcs": { "enabled": false, "clientKind": "git", "useIgnoreFile": true },
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "vcs": {
+    "enabled": false,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "includes": ["src/**", "plugins/**", "scripts/**", "tests/**", "!src/web/dist"],
     "ignoreUnknown": true
@@ -27,7 +31,8 @@
         "noExplicitAny": "off"
       },
       "style": {
-        "useNodejsImportProtocol": "error"
+        "useNodejsImportProtocol": "error",
+        "noDescendingSpecificity": "off"
       }
     }
   }

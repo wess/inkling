@@ -10,6 +10,7 @@ import { id } from "../src/ids/index.ts"
 import { up } from "../src/migrate/index.ts"
 import { sessions, users } from "../src/schema/index.ts"
 import { now } from "../src/time/index.ts"
+import { createUser } from "../src/users/index.ts"
 
 test("a session cannot be reused for a different token subject", async () => {
   const db = connect({ driver: "sqlite", path: ":memory:" })
@@ -96,6 +97,36 @@ test("a fresh site can create exactly one owner through setup", async () => {
         .where(q => q("deleted_at").isNull()),
     ),
   ).toHaveLength(1)
+
+  await Bun.sleep(0)
+  await db.close()
+})
+
+test("wrong passwords from one address cannot lock the owner out from another", async () => {
+  const db = connect({ driver: "sqlite", path: ":memory:" })
+  await up(db, "./migrations")
+  await createUser(db, { email: "owner@example.com", name: "Owner", password: "a secure password", role: "owner" })
+  const handle = router(...authRoutes(db))
+  const login = (from: string, password: string) => {
+    const request = new Request("http://localhost/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "owner@example.com", password }),
+    })
+    Object.assign(request, { peerIp: from })
+    return handle(request)
+  }
+
+  // The tight per-account budget used to be keyed on the account alone, so
+  // anyone could hold it at zero and the owner's correct password got a 429.
+  const statuses: number[] = []
+  for (let attempt = 0; attempt < 9; attempt++) statuses.push((await login("203.0.113.7", "wrong guess")).status)
+  expect(statuses.slice(0, 8).every(status => status === 401)).toBe(true)
+  expect(statuses[8]).toBe(429)
+
+  expect((await login("198.51.100.2", "a secure password")).status).toBe(200)
+  // The attacker's own budget is still spent, correct password or not.
+  expect((await login("203.0.113.7", "a secure password")).status).toBe(429)
 
   await Bun.sleep(0)
   await db.close()

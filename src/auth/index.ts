@@ -20,7 +20,7 @@ import { countRows } from "../db/dialect.ts"
 import { body, noStore, requireText } from "../http/index.ts"
 import { id } from "../ids/index.ts"
 import { sessions, users } from "../schema/index.ts"
-import { clientIp, createAudit, createRateLimit, userAgent } from "../security/index.ts"
+import { bucketKey, clientIp, createAudit, createRateLimit, userAgent } from "../security/index.ts"
 import { now } from "../time/index.ts"
 import { createUser } from "../users/index.ts"
 import { auth, requireAuth, requireHuman } from "./guard.ts"
@@ -100,7 +100,7 @@ export const authRoutes = (db: Connection): Route[] => {
         if (password.length < 12) throw badRequest("Password must be at least 12 characters", { code: "WEAK" })
 
         const ip = clientIp(c.request as Request & { peerIp?: string })
-        const verdict = await limiter.check(`setup:ip:${ip}`, 5, 3600)
+        const verdict = await limiter.check(`setup:ip:${bucketKey(ip)}`, 5, 3600)
         if (!verdict.ok) {
           throw tooManyRequests("Too many setup attempts. Try again shortly.", {
             code: "RATE_LIMITED",
@@ -142,10 +142,20 @@ export const authRoutes = (db: Connection): Route[] => {
         const password = requireText(body(c), "password", "Password")
 
         const ip = clientIp(c.request as Request & { peerIp?: string })
-        // Two buckets: one stops a single account being ground down, the other
-        // stops one host spraying many accounts. Both must pass.
-        for (const bucket of [`login:account:${email}`, `login:ip:${ip}`]) {
-          const verdict = await limiter.check(bucket, bucket.startsWith("login:ip") ? 30 : 8, 900)
+        const address = bucketKey(ip)
+        // Three buckets, all of which must pass. The tight per-account limit is
+        // keyed on account and address together: keyed on the account alone,
+        // eight wrong passwords from anyone locked the owner out for fifteen
+        // minutes, on repeat, without guessing anything. The wide account-only
+        // bucket still caps a guess spread across many hosts, and the address
+        // bucket stops one host spraying many accounts. An IPv6 address is
+        // grouped by its /64, which one host usually controls whole.
+        for (const [bucket, limit] of [
+          [`login:account:${email}:${address}`, 8],
+          [`login:account:${email}`, 100],
+          [`login:ip:${address}`, 30],
+        ] as const) {
+          const verdict = await limiter.check(bucket, limit, 900)
           if (!verdict.ok) {
             audit.log({ event: "auth.login.throttled", metadata: { email }, ip })
             throw tooManyRequests("Too many sign-in attempts. Try again shortly.", {
@@ -176,6 +186,7 @@ export const authRoutes = (db: Connection): Route[] => {
           throw unauthorized("Email or password is incorrect", { code: "BAD_CREDENTIALS" })
         }
 
+        await limiter.clear(`login:account:${email}:${address}`)
         await limiter.clear(`login:account:${email}`)
         const session = await issueSession(db, user, { ip, userAgent: userAgent(c.request as Request) })
 

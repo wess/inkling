@@ -10,6 +10,7 @@ import { body, bool, optionalText, text } from "../http/index.ts"
 import { consentUrl, exchange as exchangeCode, readState } from "../oauth/index.ts"
 import type { Hooks } from "../plugins/hooks.ts"
 import { users } from "../schema/index.ts"
+import { checkOutboundUrl } from "../security/index.ts"
 import type { StorageDriver } from "../storage/index.ts"
 import { now, parseIso } from "../time/index.ts"
 import {
@@ -77,12 +78,30 @@ const one = async (db: Connection, row: PostRow) => (await hydrate(db, [row]))[0
 const days = (value: unknown, fallback: number, ceiling: number): number =>
   Math.min(Math.max(Number(value) || fallback, 1), ceiling)
 
-// Writing a post and deciding it goes out are two permissions, so a save from
-// an author cannot move the send time — it keeps whatever an editor set, or
-// none. Enforced here rather than in `posts.ts` because it is a question about
-// who is asking, and that is a property of the request.
-const schedulable = (c: Conn, input: PostInput, current: string | null): PostInput =>
-  allows(auth(c), can.publishSocial) ? input : { ...input, scheduledAt: current }
+// Writing a post and deciding it goes out are two permissions. A save from an
+// author cannot set a send time, and an author's edit to a post an editor has
+// already scheduled takes it back to a draft: the editor approved the post as
+// it stood, and keeping the time while the caption, link, media or accounts
+// changed would send something nobody with the right to send ever saw. Posts
+// that have already gone out are untouched by this — `posts.ts` keeps their
+// status. Enforced here rather than in `posts.ts` because it is a question
+// about who is asking, and that is a property of the request.
+const webUrl = (value: string): { ok: true } | { ok: false; reason: string } => {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === "https:" || protocol === "http:"
+      ? { ok: true }
+      : { ok: false, reason: "must use http or https" }
+  } catch {
+    return { ok: false, reason: "must be an absolute http(s) URL" }
+  }
+}
+
+const SENT = new Set(["posted", "partial", "failed"])
+const schedulable = (c: Conn, input: PostInput, existing: PostRow | null = null): PostInput => {
+  if (allows(auth(c), can.publishSocial)) return input
+  return { ...input, scheduledAt: existing && SENT.has(existing.status) ? existing.scheduled_at : null }
+}
 
 export const socialRoutes = (db: Connection, store: StorageDriver, hooks: Hooks): Route[] => {
   const write = requireCan(can.writeSocial, "write social posts")
@@ -212,7 +231,7 @@ export const socialRoutes = (db: Connection, store: StorageDriver, hooks: Hooks)
     post(
       "/social/posts",
       composingJson(async c => {
-        const row = await createPost(db, store, schedulable(c, readInput(body(c)), null), auth(c).id)
+        const row = await createPost(db, store, schedulable(c, readInput(body(c))), auth(c).id)
         return json(c, 201, await one(db, row))
       }),
     ),
@@ -221,7 +240,7 @@ export const socialRoutes = (db: Connection, store: StorageDriver, hooks: Hooks)
       "/social/posts/:id",
       composingJson(async c => {
         const existing = await load(db, String(c.params.id ?? ""))
-        const input = schedulable(c, readInput(body(c)), existing.scheduled_at)
+        const input = schedulable(c, readInput(body(c)), existing)
         return json(c, 200, await one(db, await updatePost(db, store, existing, input)))
       }),
     ),
@@ -344,6 +363,19 @@ export const socialRoutes = (db: Connection, store: StorageDriver, hooks: Hooks)
         if (!networkFor(network)) throw notFound("That is not a network Inkling can post to")
 
         const payload = body(c)
+        // The token URL is where the client secret is POSTed and part of the
+        // reply is shown back, so an admin-typed one gets the same private
+        // network check as a webhook. The authorize URL is only ever a browser
+        // redirect and needs nothing beyond being http(s).
+        for (const [field, label, fetched] of [
+          ["tokenUrl", "Token URL", true],
+          ["authorizeUrl", "Authorize URL", false],
+        ] as const) {
+          const value = optionalText(payload, field)
+          if (!value) continue
+          const verdict = fetched ? await checkOutboundUrl(value) : webUrl(value)
+          if (!verdict.ok) throw badRequest(`${label} ${verdict.reason}`, { code: "BAD_URL" })
+        }
         const clientId = text(payload, "clientId").trim()
         const enabled = bool(payload, "enabled", true)
 

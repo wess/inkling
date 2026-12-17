@@ -5,24 +5,24 @@
     "": {
       "name": "inkling",
       "dependencies": {
-        "@anthropic-ai/sdk": "^1.4.0",
-        "@wess/atlas": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-0.4.9.tgz",
-        "@wess/atlas-ai": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-ai-0.4.9.tgz",
-        "@wess/atlas-auth": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-auth-0.4.9.tgz",
-        "@wess/atlas-config": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-config-0.4.9.tgz",
-        "@wess/atlas-db": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-db-0.4.9.tgz",
-        "@wess/atlas-security": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-security-0.4.9.tgz",
-        "@wess/atlas-server": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-server-0.4.9.tgz",
-        "@wess/atlas-storage": "https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-storage-0.4.9.tgz",
+        "@anthropic-ai/sdk": "^1.22.0",
+        "@wess/atlas": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-0.5.2.tgz",
+        "@wess/atlas-ai": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-ai-0.5.2.tgz",
+        "@wess/atlas-auth": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-auth-0.5.2.tgz",
+        "@wess/atlas-config": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-config-0.5.2.tgz",
+        "@wess/atlas-db": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-db-0.5.2.tgz",
+        "@wess/atlas-security": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-security-0.5.2.tgz",
+        "@wess/atlas-server": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-server-0.5.2.tgz",
+        "@wess/atlas-storage": "https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-storage-0.5.2.tgz",
         "linkedom": "^0.18.15",
-        "lucide-react": "^1.67.0",
+        "lucide-react": "^1.94.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
       },
       "devDependencies": {
-        "@biomejs/biome": "2.6.4",
-        "@types/bun": "^1.4.4",
-        "@types/react": "^19.3.0",
+        "@biomejs/biome": "2.6.11",
+        "@types/bun": "^1.4.5",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
       },
       "peerDependencies": {
@@ -31,41 +31,41 @@
     },
   },
   "packages": {
-    "@anthropic-ai/sdk": ["@anthropic-ai/sdk@1.4.0", "", { "dependencies": { "@opentelemetry/api": "^1.4.1", "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-tyuibnhQL57kLOx5oomY4Ld7jOVOPNC5v3IiyRtR3l+Friv66tI4VbuZYF2NMel/T0WMuQMBFOMKDBUbUh8gPA=="],
+    "@anthropic-ai/sdk": ["@anthropic-ai/sdk@1.22.0", "", { "dependencies": { "@opentelemetry/api": "^1.4.1", "json-schema-to-ts": "^3.1.1", "standardwebhooks": ">=1.0.0 <1.4.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-tZtRGKEw0dNh9OSwvsAwwZ18QYmSLfHQEDc4sTWfqpe0LfU5Qk2MUj7FvO9zFA5n+XigfpZOLvy0+44Mobxj5g=="],
 
     "@babel/runtime": ["@babel/runtime@7.29.10", "", {}, "sha512-NpugTzbKgGrNe45Ui32cN8vCFFMxVtP/9rtfwv0nP5FRDAjvYBxJcLVpYA9mr1jxP6cnIT7x9LUzuDTbWYYNRA=="],
 
-    "@biomejs/biome": ["@biomejs/biome@2.6.4", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.4", "@biomejs/cli-android-x64": "2.6.4", "@biomejs/cli-darwin-arm64": "2.6.4", "@biomejs/cli-darwin-x64": "2.6.4", "@biomejs/cli-linux-arm64": "2.6.4", "@biomejs/cli-linux-arm64-musl": "2.6.4", "@biomejs/cli-linux-x64": "2.6.4", "@biomejs/cli-linux-x64-musl": "2.6.4", "@biomejs/cli-win32-arm64": "2.6.4", "@biomejs/cli-win32-x64": "2.6.4" }, "bin": { "biome": "bin/biome" } }, "sha512-8sKKwaNW4ot22awZ3lBjwWLHnUFXgXnrBPYS2gNlBAXRbDC++7kqjK2H7dR/FgCDtPvO1xfKpgEhJkGxAKYkxA=="],
+    "@biomejs/biome": ["@biomejs/biome@2.6.11", "", { "optionalDependencies": { "@biomejs/cli-android-arm64": "2.6.11", "@biomejs/cli-android-x64": "2.6.11", "@biomejs/cli-darwin-arm64": "2.6.11", "@biomejs/cli-darwin-x64": "2.6.11", "@biomejs/cli-linux-arm64": "2.6.11", "@biomejs/cli-linux-arm64-musl": "2.6.11", "@biomejs/cli-linux-x64": "2.6.11", "@biomejs/cli-linux-x64-musl": "2.6.11", "@biomejs/cli-win32-arm64": "2.6.11", "@biomejs/cli-win32-x64": "2.6.11" }, "bin": { "biome": "bin/biome" } }, "sha512-wq+B0OXvf8+cCQZmkkxA86PGQnzoDnfi5H3fKGMxVSR01eM9ujMHddkTbxGjt1uiUey/H7R6+7NJo7Z6HMY3uA=="],
 
-    "@biomejs/cli-android-arm64": ["@biomejs/cli-android-arm64@2.6.4", "", { "os": "android", "cpu": "arm64" }, "sha512-jwrwigP4tBcHxzuV8izioX/BOUhJL/4e2rNSOE5nCjBkVC018LQAQUGiH+CNkFYvLtQ1dcZo5/xXERmaAGc7JQ=="],
+    "@biomejs/cli-android-arm64": ["@biomejs/cli-android-arm64@2.6.11", "", { "os": "android", "cpu": "arm64" }, "sha512-Mp37LwQa5Hsx3IllHPxMyLniQVJPeFHkQwdBcALlVdZwvuyCNEnHp/fo+Lr1rngQX61FAvnOPUilGdVvYiOWRg=="],
 
-    "@biomejs/cli-android-x64": ["@biomejs/cli-android-x64@2.6.4", "", { "os": "android", "cpu": "x64" }, "sha512-HdGInPJ4nZFwHxzvEtcp2nmSBtUyJrurmtIK43upFckuS3+ZqVM05HtsxQWnqGsuy/pxckIAjyKWlEKRlBXUyA=="],
+    "@biomejs/cli-android-x64": ["@biomejs/cli-android-x64@2.6.11", "", { "os": "android", "cpu": "x64" }, "sha512-pNHE2s9meCYIwWKnr0fHFk8ulX9VnViLSaU9xNORk/X9v1ix5EUm70OVok835gUpHQzsWpitRaq5+mul4J1Yew=="],
 
-    "@biomejs/cli-darwin-arm64": ["@biomejs/cli-darwin-arm64@2.6.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-0VvcUz46wbg59Q4TZ59KkIjDJrxEyu4Eoe79+F4SChxoWe+W7AEyIp6F5r72C9+p6MsB6dIovnZt1D30lGM3XA=="],
+    "@biomejs/cli-darwin-arm64": ["@biomejs/cli-darwin-arm64@2.6.11", "", { "os": "darwin", "cpu": "arm64" }, "sha512-KV5LzZDTg3ti8L8nWimjpZpPqBLAnJAH5bRJoBJV7NxIsXWqO1c9/eyI69xNwykuyquo1s/7I/6AY1FjY/BiuQ=="],
 
-    "@biomejs/cli-darwin-x64": ["@biomejs/cli-darwin-x64@2.6.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-fxmvkF81srlS3DiMyfm+aG3J0eG+6/BjaxRyjy57KbLSafnq0PO+hHfVWmtH2ty0S7nm6yDXBRwySfFeaRJKRQ=="],
+    "@biomejs/cli-darwin-x64": ["@biomejs/cli-darwin-x64@2.6.11", "", { "os": "darwin", "cpu": "x64" }, "sha512-Q0WT/oGzn8DOHqdR+mVwkoiFUSHJRYdArczwmJI8Jlegb3wKXGUBUyhggCsIrAaTEGwCd58K5lKiuWJPicyHEw=="],
 
-    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.4", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-6+bK1Y/evmIUiJr7auertuMbiaYVicJhqA1bZyL47lCMWugv8l0gFQCqvR/gN1vZMHYm+HwoTKgeMxdNFCoQTg=="],
+    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.11", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-0h0khHq1AE5tKHYcDxAE215LAv81pb6ZIvvep6/lzt8oQQIW7VBJ0zdE+JtWUCvEQat+KlOewpdZ+zOgtGMojg=="],
 
-    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.4", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-31ZaH/MHqPX+O+evRwRrCHQ8W5/9adY+/eMytGGWZnRx1T41QsWIF09+/WujynLBhWZUxNGS5CtsWLwgOFTAyg=="],
+    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.11", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-baKZkRaI7Rpg/5MD4lUtN9hHWA7Zyt76c87Tz8MdYzf4xCmfKMXMD6N0yeMUIbbP90CuRArveB9FhfUFJMV5Ag=="],
 
-    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.4", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-tbFZMdL6dP/ws4edXxYG9WhvaVa1ZDzL4G5DzahnWW7Psib9H+VTdyU4XXVxpJk5j/nYZroSbvSNyYlpW3yCIw=="],
+    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.11", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-iibg22h3K7L8/QyoKbw+aVR3t4Is/k/n0Ak2Bu+kxqlVhKvhrk10DZkvyAP6xxN7XJXtJi0fG2KPgG8bmsVwmw=="],
 
-    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.4", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-bomSa2XdQAGGj6Cwdm4M13qE+lN9+AOlW8KtI4hdyVyRRF/Z71qPAi95T4wtdZK0QpBbkTW8hgbZZCwPi4xzIw=="],
+    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.11", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-bSmJtJWHhdKKpw8sxhPZgHLOeLlcAtC6uXsfUQ+8qLxHwE3zTHYBG766JAvMMkc+MxEa6I5wt9tT2oCWmHUbtA=="],
 
-    "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-eCsqt8Ma3eVap+oyJCDnJZH60SIU464B66n3y38EUTJdM1T/HfZol1FJC9vb+sHToX0ix8XzqPcwJnOzyAJz0g=="],
+    "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.11", "", { "os": "win32", "cpu": "arm64" }, "sha512-Ihg71B52msrK8ioEQFGtnlRl5h0UFqaJCyJ/sbfzm2WgKVyg9oLQjHvDkKIhy+2okRWhwpWxwi485PbhO5wh0g=="],
 
-    "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.4", "", { "os": "win32", "cpu": "x64" }, "sha512-pYsMy5AThiHFOZAsngg8qN4PurM6nInKBhVX7sbj3eNpRQqo1Hb0MgCwPL7VqVMrmcEEMj9Ks3qbkallR65e8g=="],
+    "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.11", "", { "os": "win32", "cpu": "x64" }, "sha512-437Nx3EftvyX0c6HwOPmtehmgjLR5sROsNEilp7sb+6rUmYPTjItsC6AG+Cuhp/xbgi0deMQ9+lyo1CKvxwHJQ=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
 
     "@stablelib/base64": ["@stablelib/base64@1.0.1", "", {}, "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ=="],
 
-    "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
+    "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@types/node": ["@types/node@26.6.6", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog=="],
 
-    "@types/react": ["@types/react@19.3.0", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg=="],
+    "@types/react": ["@types/react@19.3.4", "", { "dependencies": { "csstype": "^3.2.2" } }, "sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA=="],
 
     "@types/react-dom": ["@types/react-dom@19.3.0", "", { "peerDependencies": { "@types/react": "^19.3.0" } }, "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q=="],
 
@@ -109,29 +109,29 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
-    "@wess/atlas": ["@wess/atlas@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-0.4.9.tgz", { "peerDependencies": { "@wess/atlas-admin": "0.4.9", "@wess/atlas-ai": "0.4.9", "@wess/atlas-auth": "0.4.9", "@wess/atlas-billing": "0.4.9", "@wess/atlas-cache": "0.4.9", "@wess/atlas-cli": "0.4.9", "@wess/atlas-config": "0.4.9", "@wess/atlas-db": "0.4.9", "@wess/atlas-edge": "0.4.9", "@wess/atlas-email": "0.4.9", "@wess/atlas-mcp": "0.4.9", "@wess/atlas-migrate": "0.4.9", "@wess/atlas-oauth": "0.4.9", "@wess/atlas-request": "0.4.9", "@wess/atlas-security": "0.4.9", "@wess/atlas-server": "0.4.9", "@wess/atlas-share": "0.4.9", "@wess/atlas-social": "0.4.9", "@wess/atlas-sso": "0.4.9", "@wess/atlas-storage": "0.4.9", "@wess/atlas-ui": "0.4.9" }, "optionalPeers": ["@wess/atlas-admin", "@wess/atlas-ai", "@wess/atlas-auth", "@wess/atlas-billing", "@wess/atlas-cache", "@wess/atlas-cli", "@wess/atlas-config", "@wess/atlas-db", "@wess/atlas-edge", "@wess/atlas-email", "@wess/atlas-mcp", "@wess/atlas-migrate", "@wess/atlas-oauth", "@wess/atlas-request", "@wess/atlas-security", "@wess/atlas-server", "@wess/atlas-share", "@wess/atlas-social", "@wess/atlas-sso", "@wess/atlas-storage", "@wess/atlas-ui"] }, "sha512-inHyUypAxGa6U6xGfEf3Rtr5kRpKBME5/YL7yvPk3X0mic8S9NRlRhDHcBkvewkxI/p1MbJETPJkcpMoxQzBig=="],
+    "@wess/atlas": ["@wess/atlas@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-0.5.2.tgz", { "peerDependencies": { "@wess/atlas-acp": "0.5.2", "@wess/atlas-admin": "0.5.2", "@wess/atlas-ai": "0.5.2", "@wess/atlas-auth": "0.5.2", "@wess/atlas-billing": "0.5.2", "@wess/atlas-cache": "0.5.2", "@wess/atlas-cli": "0.5.2", "@wess/atlas-config": "0.5.2", "@wess/atlas-db": "0.5.2", "@wess/atlas-edge": "0.5.2", "@wess/atlas-email": "0.5.2", "@wess/atlas-mcp": "0.5.2", "@wess/atlas-migrate": "0.5.2", "@wess/atlas-notify": "0.5.2", "@wess/atlas-oauth": "0.5.2", "@wess/atlas-request": "0.5.2", "@wess/atlas-security": "0.5.2", "@wess/atlas-server": "0.5.2", "@wess/atlas-share": "0.5.2", "@wess/atlas-social": "0.5.2", "@wess/atlas-sso": "0.5.2", "@wess/atlas-storage": "0.5.2", "@wess/atlas-ui": "0.5.2" }, "optionalPeers": ["@wess/atlas-acp", "@wess/atlas-admin", "@wess/atlas-ai", "@wess/atlas-auth", "@wess/atlas-billing", "@wess/atlas-cache", "@wess/atlas-cli", "@wess/atlas-config", "@wess/atlas-db", "@wess/atlas-edge", "@wess/atlas-email", "@wess/atlas-mcp", "@wess/atlas-migrate", "@wess/atlas-notify", "@wess/atlas-oauth", "@wess/atlas-request", "@wess/atlas-security", "@wess/atlas-server", "@wess/atlas-share", "@wess/atlas-social", "@wess/atlas-sso", "@wess/atlas-storage", "@wess/atlas-ui"] }, "sha512-vmR3uqIy/YI4T9R+yehSp7FCYI+dogn2ygl+d+6U/nK71vh8peJXoCECh4GX9wH3u7QtQ+Hv8MQmPOJSiC/dvA=="],
 
-    "@wess/atlas-ai": ["@wess/atlas-ai@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-ai-0.4.9.tgz", { "peerDependencies": { "@wess/atlas-server": "0.4.9" }, "optionalPeers": ["@wess/atlas-server"] }, "sha512-p+rJvQ4KhEHBb7CCe60U2eqDlC9gSzFvjPAI5TBk2RdWrHdu/x0fu7pFWb1ueO/vSYZTeAbZDw9UcCzn7VPfjQ=="],
+    "@wess/atlas-ai": ["@wess/atlas-ai@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-ai-0.5.2.tgz", { "peerDependencies": { "@wess/atlas-server": "0.5.2" }, "optionalPeers": ["@wess/atlas-server"] }, "sha512-Xl9MZhOdali9Ef6fr5oADQVVFtm4c+B7QmbGhNifql7sJslNBOSWN1HGqZiRFh/SrzvKvBkb1G48BCBWs1nPGg=="],
 
-    "@wess/atlas-auth": ["@wess/atlas-auth@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-auth-0.4.9.tgz", { "peerDependencies": { "@wess/atlas-db": "0.4.9", "@wess/atlas-server": "0.4.9" }, "optionalPeers": ["@wess/atlas-db", "@wess/atlas-server"] }, "sha512-QTnpgZbY7Ha02oa8aPv3H/mhjYEx2Yl8b7h1bPs2Wt4gy0OaLHPB+tZ1Z4OSGUsqswGCD7+mW/MOHjwvjtxtsg=="],
+    "@wess/atlas-auth": ["@wess/atlas-auth@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-auth-0.5.2.tgz", { "peerDependencies": { "@wess/atlas-db": "0.5.2", "@wess/atlas-server": "0.5.2" }, "optionalPeers": ["@wess/atlas-db", "@wess/atlas-server"] }, "sha512-WpxvUwaFaNmr0+gZaU8wz5F9YYY7ETkD/y0Sqr6yd4cRsBdVXWn3DHEqpx1dCVArWFtJgmOkZv+shZpzWpeb9g=="],
 
-    "@wess/atlas-config": ["@wess/atlas-config@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-config-0.4.9.tgz", {}, "sha512-MajkbpSIrDwQWNQZ5HjqcerNRYbakAybrgQlaOeBg8bNk4mryqb4j2kxeVr4WuIXUxsNFyh6k4bN44khNqxrYg=="],
+    "@wess/atlas-config": ["@wess/atlas-config@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-config-0.5.2.tgz", {}, "sha512-JxtYB5/suEG+wyPrGd2C4hy9JsISy8d47/ZUmtg3zdsnSrK3xtNQXmg8slr2/+fMoLYYYd32av9niTXwKE5Vrg=="],
 
-    "@wess/atlas-db": ["@wess/atlas-db@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-db-0.4.9.tgz", {}, "sha512-Q+2TI2OABveLsNVc+1PtiEfdygply/UDAChntp/mMY6UI4I3v0Sc4i/tlf/iN95MTdvvMZLGoVLqkEK2ufMSOg=="],
+    "@wess/atlas-db": ["@wess/atlas-db@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-db-0.5.2.tgz", {}, "sha512-UCseOI0fj87Sr2lzu2W29TxCtYTZZ63TYiE54mh/E9ODDwrE62uXbvf7FP5sHVld7wD4W4+dgBt5iZ5djYHtqg=="],
 
-    "@wess/atlas-security": ["@wess/atlas-security@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-security-0.4.9.tgz", { "peerDependencies": { "@wess/atlas-auth": "0.4.9", "@wess/atlas-db": "0.4.9" }, "optionalPeers": ["@wess/atlas-auth", "@wess/atlas-db"] }, "sha512-bAX8VBKbub7tKHUnIp82Ytd5PCiDgfQ9Eowh6jqg/nEiw6uFKhi0apIwnlDz51C9XQL532W1VD48KSkr0mb7/w=="],
+    "@wess/atlas-security": ["@wess/atlas-security@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-security-0.5.2.tgz", { "peerDependencies": { "@wess/atlas-auth": "0.5.2", "@wess/atlas-db": "0.5.2" }, "optionalPeers": ["@wess/atlas-auth", "@wess/atlas-db"] }, "sha512-aaIhTOfhTRn3uhWJwG5UUX+5nr0Pvm5wD9SNXfmAP89haRQzVYUYQ2UHc+fTHy8TMwqr9f/a5TWZVul9TM9aDQ=="],
 
-    "@wess/atlas-server": ["@wess/atlas-server@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-server-0.4.9.tgz", {}, "sha512-5EnrfmeLFxL2t/ZJzhdZnKtEf0CYjiztDeS6RQ/9zxVDTg/OpABMMi0eaHMJ4luUMarvzV0S0X14G1JGMye6KA=="],
+    "@wess/atlas-server": ["@wess/atlas-server@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-server-0.5.2.tgz", {}, "sha512-TXJtThPSnfrfy40dv1Lqxd1h6LwyYS9b/x068PuJjiABVvEEYu9uZrAsEprnj6vFv2eMieXUh4Hk0latizlS1g=="],
 
-    "@wess/atlas-storage": ["@wess/atlas-storage@https://github.com/wess/atlas/releases/download/v0.4.9/wess-atlas-storage-0.4.9.tgz", {}, "sha512-tK3EEJPrB5jP9BrWL22gac32Na7jShLCoZCsft4uEQWupp09a30oTKrDkZ6BXNODuLegMKurqqGby0fHq2Enzg=="],
+    "@wess/atlas-storage": ["@wess/atlas-storage@https://github.com/wess/atlas/releases/download/v0.5.2/wess-atlas-storage-0.5.2.tgz", {}, "sha512-2us4ZzlSsfVf//nAAnfQ94yCLeTWTWWYcehaW5VKuiJevOX8de3P3bE4iyK9EiqtImRwNOfOKdRyiG+vgkc6Cg=="],
 
     "boolbase": ["boolbase@2.0.0", "", {}, "sha512-DkVaaQHymRhpYEYo9x1oo7Q7B0Y6KJUsjm3c9eTyFDby4MHLBTwZ6ZDWBel5zrYxj1WsZgC5oLpiz+93MluXeA=="],
 
-    "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
+    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "css-select": ["css-select@7.0.0", "", { "dependencies": { "boolbase": "^2.0.0", "css-what": "^8.0.0", "domhandler": "^6.0.1", "domutils": "^4.0.2", "nth-check": "^3.0.1" } }, "sha512-snmjEVXy+1LnwXdxhYvTMj1d9tOh4HxkA1YmoayVBeeyR2C14Pum7fcxJIm4SswYspVy866eYNwlH6xC3/VH5g=="],
 
-    "css-what": ["css-what@8.0.0", "", {}, "sha512-DH0Bqq3DNp5tdOReuNyAA+Ev4Y2GS5FMbZpeTLP6C4CDi0h5nL0BmUPChXw3o/qbHLDWHl49sbNqQVY7bMSDdw=="],
+    "css-what": ["css-what@8.1.0", "", {}, "sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ=="],
 
     "cssomnom": ["cssomnom@0.1.11", "", {}, "sha512-P4RkO1Sq2Ual77xypEmAc4MkM5k2Ha4UwtBPCOpJmXculGCYPgzsU/xnOCy084esZaPePgGkkJg4Il/HE7GS5A=="],
 
@@ -157,7 +157,7 @@
 
     "linkedom": ["linkedom@0.18.15", "", { "dependencies": { "css-select": "^7.0.0", "cssomnom": "^0.1.11", "html-escaper": "^3.0.3", "htmlparser2": "^10.1.0", "uhyphen": "^0.2.0" }, "peerDependencies": { "canvas": ">= 2" }, "optionalPeers": ["canvas"] }, "sha512-o0w7eD/SvoCao+pUi6dzocCLuMR11g4Tv/et0W2OUzwWmUcewntSzyl+Ua/K+0yKym0Y/Mav3nFAaI5Av5jvZg=="],
 
-    "lucide-react": ["lucide-react@1.67.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-z7kd21YNm/Gw3E7mTnq5dTuvV+yc+OEwA//oDENSG1SbZ/NVgKdjxALJFNdGoC0Ji7HaJR2Dha9ev7VUPxy9CQ=="],
+    "lucide-react": ["lucide-react@1.94.0", "", { "peerDependencies": { "@types/react": "*", "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0" }, "optionalPeers": ["@types/react"] }, "sha512-24k8ZpNKUwjFWDVjNwywaE6Do7tWZNidqAk2oRWxvRd8u6xVOnmrcqUHpnwAJey76Kv3HHGZb0F/doLvuunJSQ=="],
 
     "nth-check": ["nth-check@3.0.1", "", { "dependencies": { "boolbase": "^2.0.0" } }, "sha512-GX0gsdbGVCgnRgbeGaubfjpBXyYRWOOCVeYh08bSQvDZqxz5ndXs1OTfAt/h36G1xvI94YIspsI0sVFqAV9+RQ=="],
 

@@ -195,6 +195,32 @@ test("an author writes the post; only an editor sets when it goes out", async ()
   expect(refused.status).toBe(403)
 })
 
+test("an author's edit to a scheduled post sends it back for approval", async () => {
+  const author = await setup("author")
+  const account = await author.connectAccount("x")
+  const created = (await (
+    await author.call("POST", "/social/posts", { caption: "approved copy", targets: [{ accountId: account.id }] })
+  ).json()) as { id: string }
+
+  // An editor scheduled it as it stood.
+  const at = new Date(Date.now() + 3_600_000).toISOString()
+  await author.db.execute(
+    from("social_posts")
+      .update({ status: "scheduled", scheduled_at: at })
+      .where(q => q("id").equals(created.id)),
+  )
+
+  // Keeping the time would send copy nobody allowed to send ever saw.
+  const edited = (await (
+    await author.call("PUT", `/social/posts/${created.id}`, {
+      caption: "something else entirely",
+      targets: [{ accountId: account.id }],
+    })
+  ).json()) as { status: string; scheduledAt: string | null }
+  expect(edited.status).toBe("draft")
+  expect(edited.scheduledAt).toBeNull()
+})
+
 test("scheduling refuses a time that has already passed", async () => {
   const { call, connectAccount } = await setup()
   const account = await connectAccount("x")

@@ -1,9 +1,9 @@
 import { from } from "@wess/atlas/db/query"
-import { get, json, pipeline } from "@wess/atlas/server"
+import { forbidden, get, json, pipeline } from "@wess/atlas/server"
 import { rows as query } from "../../src/db/dialect.ts"
 import { cors } from "../../src/http/index.ts"
 import { decodeObject } from "../../src/json/index.ts"
-import { requireApiKey } from "../../src/keys/index.ts"
+import { keyAllows, keyIdentity, requireApiKey } from "../../src/keys/index.ts"
 import { definePlugin } from "../../src/plugins/define.ts"
 import { shop, shopProduct } from "./shop.ts"
 
@@ -106,6 +106,11 @@ export default definePlugin({
       pipeline(
         cors,
         requireApiKey(ctx.db),
+        // A key scoped to other types must not read these through the side door.
+        c => {
+          if (!keyAllows(keyIdentity(c), "product")) throw forbidden("This key cannot access products")
+          return c
+        },
       )(async c => {
         const limit = Math.min(Math.max(Number(c.query.limit) || 6, 1), 50)
         const showOutOfStock = await ctx.getSetting("showOutOfStock", true)

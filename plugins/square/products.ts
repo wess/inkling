@@ -58,7 +58,7 @@ export const addProduct = async (
     throw badRequest("This product already has a page in Trash. Restore that page before adding it again.")
   if (existing[0]) return existing[0].entry_id
   const type = await byName(db, "shopproduct")
-  if (!type || type.owner_plugin !== "commerce") throw badRequest("Enable Ecommerce before adding shop pages")
+  if (type?.owner_plugin !== "commerce") throw badRequest("Enable Ecommerce before adding shop pages")
   const id = crypto.randomUUID()
   const stamp = new Date().toISOString()
   const title = item.item_data?.name ?? "New shop page"

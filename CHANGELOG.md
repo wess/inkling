@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.25.1 — 2026-12-17
+
+### Security
+
+- Webhook and social token URLs can no longer reach private addresses written
+  as IPv6, such as `[::ffff:127.0.0.1]`, which the URL parser rewrites as
+  `[::ffff:7f00:1]`. That form previously passed the check, and a webhook could
+  reach loopback or the cloud metadata service. The check now also covers
+  NAT64, 6to4, benchmarking, multicast and reserved ranges.
+- Eight wrong passwords no longer lock an account out for everyone. The tight
+  per-account login limit now counts attempts from each address separately,
+  and a wider per-account limit still caps guessing spread across many hosts.
+  Per-address limits group IPv6 clients by /64.
+- With `TRUSTED_PROXIES` set, the client address is now read from the right
+  of `X-Forwarded-For`. Behind a proxy that appends to the header, such as
+  nginx, a client could previously choose its own rate-limit bucket. Behind
+  Caddy, which replaces the header, the result is unchanged.
+- Anonymous `/mcp` requests are limited to 30 a minute per address, and to 4
+  helper processes at once. Each request starts a process, so this was a way
+  for anyone to load the server.
+- An author's edit to a social post an editor has scheduled now returns it to
+  draft. Previously the post kept its send time and went out with copy no
+  editor had approved.
+- The commerce `/featured` and redirects `/resolve` routes now enforce API-key
+  scopes, as the delivery API does.
+- A social network's token URL is checked like a webhook URL, and token
+  requests no longer follow redirects, so the client secret cannot be sent
+  elsewhere.
+
+### Changed
+
+- Atlas 0.5.2, which includes its security audit fixes, plus Anthropic SDK
+  1.22, lucide-react 1.94 and Biome 2.6.11. Patches the `css-what` advisories
+  reached through `linkedom`. `bun audit` is clean.
+
 ## 1.25.0 — 2026-12-17
 
 ### Added

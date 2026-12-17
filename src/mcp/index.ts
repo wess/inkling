@@ -1,9 +1,10 @@
 import type { Connection } from "@wess/atlas/db/query"
-import type { Route } from "@wess/atlas/server"
+import type { Conn, Route } from "@wess/atlas/server"
 import { get, json, post, putHeader, text } from "@wess/atlas/server"
 import { findAgentKey, looksLikeAgentKey } from "../agents/verify.ts"
 import { config } from "../config/index.ts"
 import { sha256 } from "../ids/index.ts"
+import { bucketKey, clientIp, createRateLimit } from "../security/index.ts"
 import { now } from "../time/index.ts"
 import { oauthRoutes, resource } from "./oauth.ts"
 import { setupRoutes } from "./setup.ts"
@@ -95,6 +96,13 @@ const secured = (rpc: Record<string, unknown>): Record<string, unknown> => {
   }
 }
 
+const busy = (c: Conn, id: string | number, retryAfter: number) =>
+  putHeader(
+    json(c, 429, { jsonrpc: "2.0", id, error: { code: -32000, message: "Too many requests. Try again shortly." } }),
+    "retry-after",
+    String(retryAfter),
+  )
+
 const denied = (id: string | number): Record<string, unknown> => ({
   jsonrpc: "2.0",
   id,
@@ -105,60 +113,86 @@ const denied = (id: string | number): Record<string, unknown> => ({
   },
 })
 
-export const mcpRoutes = (db: Connection, adminBase = "/"): Route[] => [
-  ...oauthRoutes(db),
-  ...setupRoutes(adminBase),
-  get("/mcp", c => putHeader(text(c, 405, "Use POST for MCP requests"), "allow", "POST")),
-  post("/mcp", async c => {
-    const raw = await c.request.text()
-    if (raw.length > 1_000_000) return json(c, 413, { error: "Request too large" })
-    let rpc: Rpc
-    try {
-      rpc = JSON.parse(raw) as Rpc
-    } catch {
-      return json(c, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
-    }
-    if (
-      !rpc ||
-      typeof rpc !== "object" ||
-      Array.isArray(rpc) ||
-      rpc.jsonrpc !== "2.0" ||
-      typeof rpc.method !== "string" ||
-      (rpc.id !== undefined &&
-        typeof rpc.id !== "string" &&
-        !(typeof rpc.id === "number" && Number.isFinite(rpc.id))) ||
-      (rpc.params !== undefined && (!rpc.params || typeof rpc.params !== "object" || Array.isArray(rpc.params)))
-    ) {
-      return json(c, 400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } })
-    }
-    if (rpc.id === undefined) return text(c, 202, "")
+// Every request that reaches the bridge starts a bun process, and only
+// tools/call needs a linked account, so `initialize` and `tools/list` are a way
+// for anyone on the internet to make this server fork. Anonymous requests get a
+// per-address budget and a small ceiling on processes alive at once; a linked
+// connector is somebody the owner approved and is only held to the ceiling.
+const ANONYMOUS_PER_MINUTE = 30
+const ANONYMOUS_AT_ONCE = 4
+const LINKED_AT_ONCE = 16
 
-    const header = c.request.headers.get("authorization") ?? ""
-    const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : ""
-    const authorized = bearer !== "" && (await linked(db, bearer))
-    if (rpc.method === "tools/call" && !authorized) return json(c, 200, denied(rpc.id))
+export const mcpRoutes = (db: Connection, adminBase = "/"): Route[] => {
+  const limiter = createRateLimit(db)
+  const running = { anonymous: 0, linked: 0 }
+  return [
+    ...oauthRoutes(db),
+    ...setupRoutes(adminBase),
+    get("/mcp", c => putHeader(text(c, 405, "Use POST for MCP requests"), "allow", "POST")),
+    post("/mcp", async c => {
+      const declared = Number(c.request.headers.get("content-length") ?? 0)
+      if (declared > 1_000_000) return json(c, 413, { error: "Request too large" })
+      const raw = await c.request.text()
+      if (raw.length > 1_000_000) return json(c, 413, { error: "Request too large" })
+      let rpc: Rpc
+      try {
+        rpc = JSON.parse(raw) as Rpc
+      } catch {
+        return json(c, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
+      }
+      if (
+        !rpc ||
+        typeof rpc !== "object" ||
+        Array.isArray(rpc) ||
+        rpc.jsonrpc !== "2.0" ||
+        typeof rpc.method !== "string" ||
+        (rpc.id !== undefined &&
+          typeof rpc.id !== "string" &&
+          !(typeof rpc.id === "number" && Number.isFinite(rpc.id))) ||
+        (rpc.params !== undefined && (!rpc.params || typeof rpc.params !== "object" || Array.isArray(rpc.params)))
+      ) {
+        return json(c, 400, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } })
+      }
+      if (rpc.id === undefined) return text(c, 202, "")
 
-    const version = c.request.headers.get("mcp-protocol-version")
-    const request: Rpc =
-      rpc.method === "initialize" || !version || ["2025-11-25", "2025-06-18"].includes(version)
-        ? rpc
-        : {
-            ...rpc,
-            params: {
-              ...rpc.params,
-              _meta: {
-                ...(rpc.params?._meta as Record<string, unknown> | undefined),
-                [VERSION_META]: version,
+      const header = c.request.headers.get("authorization") ?? ""
+      const bearer = header.startsWith("Bearer ") ? header.slice(7).trim() : ""
+      const authorized = bearer !== "" && (await linked(db, bearer))
+      if (rpc.method === "tools/call" && !authorized) return json(c, 200, denied(rpc.id))
+
+      const lane = authorized ? "linked" : "anonymous"
+      if (!authorized) {
+        const ip = bucketKey(clientIp(c.request as Request & { peerIp?: string }))
+        const verdict = await limiter.check(`mcp:anon:${ip}`, ANONYMOUS_PER_MINUTE, 60)
+        if (!verdict.ok) return busy(c, rpc.id, verdict.retryAfter)
+      }
+      if (running[lane] >= (authorized ? LINKED_AT_ONCE : ANONYMOUS_AT_ONCE)) return busy(c, rpc.id, 5)
+
+      const version = c.request.headers.get("mcp-protocol-version")
+      const request: Rpc =
+        rpc.method === "initialize" || !version || ["2025-11-25", "2025-06-18"].includes(version)
+          ? rpc
+          : {
+              ...rpc,
+              params: {
+                ...rpc.params,
+                _meta: {
+                  ...(rpc.params?._meta as Record<string, unknown> | undefined),
+                  [VERSION_META]: version,
+                },
               },
-            },
-          }
-    try {
-      const response = await bridge(request, authorized ? bearer : "")
-      if (!response) return text(c, 202, "")
-      return json(c, 200, secured(response))
-    } catch (error) {
-      console.error(`[mcp] ${error instanceof Error ? error.message : error}`)
-      return json(c, 500, { jsonrpc: "2.0", id: rpc.id, error: { code: -32603, message: "MCP request failed" } })
-    }
-  }),
-]
+            }
+      running[lane]++
+      try {
+        const response = await bridge(request, authorized ? bearer : "")
+        if (!response) return text(c, 202, "")
+        return json(c, 200, secured(response))
+      } catch (error) {
+        console.error(`[mcp] ${error instanceof Error ? error.message : error}`)
+        return json(c, 500, { jsonrpc: "2.0", id: rpc.id, error: { code: -32603, message: "MCP request failed" } })
+      } finally {
+        running[lane]--
+      }
+    }),
+  ]
+}

@@ -1,9 +1,9 @@
 import { from } from "@wess/atlas/db/query"
-import { badRequest, get, json, pipeline } from "@wess/atlas/server"
+import { badRequest, forbidden, get, json, pipeline } from "@wess/atlas/server"
 import { rows as query } from "../../src/db/dialect.ts"
 import { cors } from "../../src/http/index.ts"
 import { decodeObject } from "../../src/json/index.ts"
-import { requireApiKey } from "../../src/keys/index.ts"
+import { keyAllows, keyIdentity, requireApiKey } from "../../src/keys/index.ts"
 import { definePlugin } from "../../src/plugins/define.ts"
 
 // Demonstrates a plugin-owned content type plus a delivery-side route. The
@@ -56,6 +56,11 @@ export default definePlugin({
       pipeline(
         cors,
         requireApiKey(ctx.db),
+        // A key scoped to other types must not read these through the side door.
+        c => {
+          if (!keyAllows(keyIdentity(c), "redirect")) throw forbidden("This key cannot access redirects")
+          return c
+        },
       )(async c => {
         const path = (c.query.path ?? "").trim()
         if (!path) throw badRequest("Pass ?path=/the/old/path", { code: "NO_PATH" })

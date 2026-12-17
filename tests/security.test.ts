@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { withSecurityHeaders } from "@wess/atlas/security"
 import { get, json, pipe, putHeader, router } from "@wess/atlas/server"
 import { storedMime } from "../src/media/index.ts"
-import { checkOutboundUrl, clientIp, isPrivateHost } from "../src/security/index.ts"
+import { checkOutboundUrl, clientIp, forwardedClient, isPrivateHost } from "../src/security/index.ts"
 
 // The security wrapper is load-bearing for something its name does not suggest:
 // it stashes the real socket peer on the request, and `clientIp` reads only that
@@ -126,4 +126,43 @@ test("an upload's content-type is checked against its bytes", () => {
   expect(storedMime("text/plain", text)).toBe("text/plain")
   // Nothing inline-safe was claimed, so there is nothing to demote.
   expect(storedMime("application/zip", markup)).toBe("application/zip")
+})
+
+test("an IPv4 address inside an IPv6 literal is judged as the IPv4 address", async () => {
+  // WHATWG URL rewrites [::ffff:127.0.0.1] as [::ffff:7f00:1], which slipped
+  // past a check that only knew the dotted form and reached loopback.
+  for (const host of [
+    "http://[::ffff:127.0.0.1]/hook",
+    "http://[::ffff:7f00:1]/hook",
+    "http://[::ffff:a9fe:a9fe]/latest/meta-data",
+    "http://[::ffff:a00:1]/hook",
+    "http://[0:0:0:0:0:ffff:c0a8:101]/hook",
+    "http://[::7f00:1]/hook",
+    "http://[64:ff9b::a9fe:a9fe]/hook",
+    "http://[2002:7f00:1::]/hook",
+    "http://[fe80::1]/hook",
+    "http://[fd12:3456::1]/hook",
+    "http://[::]/hook",
+    "http://2130706433/hook",
+    "http://0x7f.1/hook",
+    "http://198.18.0.1/hook",
+    "http://224.0.0.1/hook",
+    "http://255.255.255.255/hook",
+  ]) {
+    expect({ host, ok: (await checkOutboundUrl(host)).ok }).toEqual({ host, ok: false })
+  }
+
+  for (const host of ["8.8.8.8", "[2606:4700:4700::1111]", "[::ffff:808:808]", "[64:ff9b::808:808]", "example.com"]) {
+    expect({ host, blocked: isPrivateHost(host) }).toEqual({ host, blocked: false })
+  }
+})
+
+test("a forwarded chain is read from the right, past our own proxies", () => {
+  const ours = (ip: string) => ip.startsWith("172.18.")
+  // An appending proxy keeps whatever the client wrote at the left.
+  expect(forwardedClient("10.9.9.9, 203.0.113.7", ours)).toBe("203.0.113.7")
+  expect(forwardedClient("1.1.1.1, 203.0.113.7, 172.18.0.2", ours)).toBe("203.0.113.7")
+  expect(forwardedClient("203.0.113.7", ours)).toBe("203.0.113.7")
+  expect(forwardedClient("172.18.0.3, 172.18.0.2", ours)).toBe("172.18.0.3")
+  expect(forwardedClient("", ours)).toBe("")
 })
