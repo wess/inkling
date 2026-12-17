@@ -1,7 +1,8 @@
-import { httpError } from "@wess/atlas/server"
+import { badRequest, httpError } from "@wess/atlas/server"
 
 export type Account = {
   id: string
+  account_id?: string | null
   name: string
   handle: string | null
   connected: boolean
@@ -22,7 +23,18 @@ export type Activity = {
   created_at: string
 }
 
-export type Workspace = { connected: false } | { connected: true; url: string; accounts: Account[]; items: Activity[] }
+export type Workspace =
+  | {
+      connected: false
+    }
+  | {
+      connected: true
+      managed: boolean
+      accounts: Account[]
+      items: Activity[]
+      pages: FacebookPage[]
+    }
+export type FacebookPage = { id: string; name: string }
 export type Attachment = { url: string; type: string }
 export type Delivery = { network: string; ok: boolean; status: string }
 export type Receipt = { message: string; results?: Delivery[]; id?: number }
@@ -85,12 +97,23 @@ export const workspaceClient = () => {
     return answer
   }
 
-  const accounts = async (): Promise<Account[]> => {
-    const workspace = await request<{ workspaceId: number; accounts: Account[] }>("/api/accounts")
-    if (String(workspace.workspaceId) !== id)
+  const workspace = async (): Promise<{ accounts: Account[]; managed: boolean }> => {
+    const result = await request<{ workspaceId: number; accounts: Account[]; managed?: boolean }>("/api/accounts")
+    if (String(result.workspaceId) !== id)
       throw httpError(503, "Ask your website manager to check the Klatch workspace connection.")
-    return workspace.accounts
+    return { accounts: result.accounts, managed: result.managed === true }
   }
 
-  return { request, accounts, url: origin.origin }
+  const connect = async (network: string): Promise<string> => {
+    const { managed, accounts } = await workspace()
+    if (!managed || !accounts.some(account => account.id === network && account.configured))
+      throw badRequest("This social account is unavailable.")
+    const result = await request<{ url: string }>(`/api/oauth/${network}/inkling`, {})
+    const url = URL.parse(result.url)
+    if (url?.origin !== origin.origin || !/^\/api\/oauth\/inkling\/start\/[A-Za-z0-9_-]{43}$/.test(url.pathname))
+      throw httpError(502, "Klatch could not start the account connection. Try again.")
+    return url.href
+  }
+
+  return { request, workspace, connect }
 }

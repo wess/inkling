@@ -1,36 +1,7 @@
 import type { PluginPage } from "../../src/plugins/define.ts"
-import type { Account, Activity, Attachment, Receipt, Workspace } from "./client.ts"
-
-const node = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className = "",
-  text?: string,
-): HTMLElementTagNameMap[K] => {
-  const el = document.createElement(tag)
-  el.className = className
-  if (text !== undefined) el.textContent = text
-  return el
-}
-
-const button = (label: string, classes = "btn") => {
-  const el = node("button", classes, label)
-  el.type = "button"
-  return el
-}
-
-const field = (title: string, input: HTMLElement) => {
-  const label = node("label", "f")
-  label.append(node("span", "fl", title), input)
-  return label
-}
-
-const card = (title: string, content: HTMLElement) => {
-  const box = node("section", "card")
-  const head = node("div", "cardhead")
-  head.append(node("h2", "", title))
-  box.append(head, content)
-  return box
-}
+import { renderAccounts } from "./accounts.ts"
+import type { Account, Activity, Attachment, FacebookPage, Receipt, Workspace } from "./client.ts"
+import { button, card, field, node } from "./view.ts"
 
 const stateLabels: Record<string, string> = {
   scheduled: "Scheduled",
@@ -38,6 +9,7 @@ const stateLabels: Record<string, string> = {
   processing: "Processing",
   dispatching: "Publishing",
   needs_attention: "Needs attention",
+  failed: "Failed",
   canceled: "Canceled",
 }
 
@@ -66,12 +38,11 @@ export const mount: PluginPage = (target, host) => {
   const status = node("div", "note info", "Loading Klatch…")
   status.setAttribute("role", "status")
   const header = node("div", "wrap")
-  const open = node("a", "btn", "Manage accounts in Klatch")
-  open.href = "https://klatch.cloud/"
-  open.target = "_blank"
-  open.rel = "noopener noreferrer"
   const refresh = button("Refresh")
-  header.append(open, refresh)
+  header.append(refresh)
+  const accountBody = node("div", "cardbody stack")
+  const accountCard = card("Social accounts", accountBody)
+  accountCard.hidden = true
 
   const grid = node("div", "g2")
   grid.hidden = true
@@ -103,14 +74,16 @@ export const mount: PluginPage = (target, host) => {
   grid.append(card("Create a post", form), card("Recent posts", history))
 
   const view = node("div", "stack")
-  view.append(node("h1", "", "Klatch"), header, status, grid)
+  view.append(node("h1", "", "Klatch"), header, status, accountCard, grid)
   target.replaceChildren(view)
 
   let accounts: Account[] = []
   let items: Activity[] = []
   let selected = new Set<string>()
   let attachment: Attachment | undefined
-  let workspaceUrl = open.href
+  const canConnect = host.role === "owner" || host.role === "admin"
+  let managed = false
+  let pages: FacebookPage[] = []
   let connected = false
   let busy = false
   let gone = false
@@ -127,19 +100,44 @@ export const mount: PluginPage = (target, host) => {
     submit.textContent = when.value ? "Schedule post" : "Publish now"
     for (const input of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea"))
       input.disabled = busy || !connected || input.dataset.off === "true"
-    for (const cancel of history.querySelectorAll("button")) cancel.disabled = busy || !connected
+    for (const control of view.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
+      "article button, .klatchaccounts button, .klatchaccounts select",
+    ))
+      control.disabled = busy || !connected
   }
 
   const show = (workspace: Workspace) => {
     connected = workspace.connected
+    accountCard.hidden = !connected
     grid.hidden = !connected
     grid.classList.toggle("grid", connected)
     if (!workspace.connected) {
-      message("Ask your website manager to connect this site's Klatch workspace.")
+      message("Social publishing is waiting for your website manager to finish setup.")
       return
     }
-    workspaceUrl = workspace.url
-    open.href = workspaceUrl
+    managed = workspace.managed
+    pages = workspace.pages
+    renderAccounts(accountBody, workspace.accounts, pages, managed && canConnect, {
+      connect: account =>
+        void run(async () => {
+          const { url } = await host.request<{ url: string }>(`accounts/${account.id}/connect`, { method: "POST" })
+          if (!gone) location.assign(url)
+        }),
+      disconnect: account => {
+        if (!window.confirm(`Disconnect ${accountName(account)} from this website?`)) return
+        void run(async () => {
+          await host.request(`accounts/${account.id}/disconnect`, { method: "POST" })
+          await load()
+          message(`${account.name} disconnected.`, "ok")
+        })
+      },
+      choose: pageId =>
+        void run(async () => {
+          await host.request("accounts/facebook/choose", { body: { pageId } })
+          await load()
+          message("Facebook Page connected.", "ok")
+        }),
+    })
     accounts = workspace.accounts
     items = workspace.items
     selected = new Set(
@@ -164,7 +162,7 @@ export const mount: PluginPage = (target, host) => {
             ? " Requires a photo or video."
             : ""
           : account.configured
-            ? " Connect in Klatch."
+            ? " Connect under Social accounts."
             : ` ${account.unavailableReason ?? "Unavailable."}`
         if (help) detail.append(node("small", "dim", help))
         label.append(box, detail)
@@ -183,7 +181,8 @@ export const mount: PluginPage = (target, host) => {
         row.append(meta, node("strong", "", item.title))
         const names = networkNames(item.networks, accounts)
         if (names) row.append(node("small", "dim", names))
-        if (item.detail && item.state === "needs_attention") row.append(node("small", "dim", item.detail))
+        if (item.detail && ["needs_attention", "failed"].includes(item.state))
+          row.append(node("small", "dim", item.detail))
         if (item.state === "scheduled") {
           const cancel = button("Cancel schedule", "btn sm")
           cancel.setAttribute("aria-label", `Cancel schedule for ${item.title}`)
@@ -193,7 +192,8 @@ export const mount: PluginPage = (target, host) => {
               await host.request(`posts/${item.id}/cancel`, { method: "POST" })
               show({
                 connected: true,
-                url: workspaceUrl,
+                managed,
+                pages,
                 accounts,
                 items: items.map(post =>
                   post.id === item.id
@@ -265,6 +265,12 @@ export const mount: PluginPage = (target, host) => {
         body: {
           caption: text,
           networks: [...selected],
+          destinations: Object.fromEntries(
+            accounts
+              .filter(account => selected.has(account.id))
+              .map(account => [account.id, account.account_id ?? null]),
+          ),
+
           ...(scheduled ? { scheduledAt: scheduled.toISOString() } : {}),
           ...(attachment ? { mediaUrl: attachment.url, mediaMimeType: attachment.type } : {}),
         },
@@ -279,7 +285,7 @@ export const mount: PluginPage = (target, host) => {
         result => accounts.find(account => account.id === result.network)?.name ?? result.network,
       )
       const note = labels.length
-        ? `${receipt.message} Check ${labels.join(", ")} in Klatch before trying again.`
+        ? `${receipt.message} Check ${labels.join(", ")} under Social accounts before trying again.`
         : receipt.message
       message(note, missed.length ? "warn" : "ok")
       try {
@@ -291,7 +297,14 @@ export const mount: PluginPage = (target, host) => {
   }
 
   void run(load).then(() => {
-    if (!gone && connected && status.textContent === "Loading Klatch…") message("")
+    if (gone || !connected || status.textContent !== "Loading Klatch…") return
+    if (host.path === "connected") message("Social account connected.", "ok")
+    else if (host.path === "canceled") message("Connection canceled.")
+    else if (host.path === "problem")
+      message("The provider could not connect this account. Check your account permissions and try again.", "warn")
+    else if (host.path === "choose" && !pages.length)
+      message("The Facebook Page choice expired. Connect Facebook again.", "warn")
+    else message("")
   })
   return {
     unmount: () => {

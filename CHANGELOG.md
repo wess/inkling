@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.28.0 — 2026-12-17
+
+### Added
+
+- Site administrators can connect, reconnect, and disconnect social accounts
+  under **More tools → Klatch**. Provider approval returns to Inkling, where
+  the administrator can choose which Facebook Page to connect. Managed
+  workspaces are provisioned for the site and use the existing Inkling sign-in.
+
 ## 1.27.0 — 2026-12-17
 
 ### Added

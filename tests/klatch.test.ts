@@ -26,7 +26,7 @@ const setup = async () => {
   const registry = await createRegistry(db, createHooks(), "./plugins")
   await registry.enable(klatch.name)
   const handle = router(...registry.routes())
-  const signIn = async (role: "author" | "editor") => {
+  const signIn = async (role: "author" | "editor" | "admin") => {
     const user = await createUser(db, { email: `${role}@example.com`, name: role, password: "test password", role })
     return (await issueSession(db, user, { ip: "127.0.0.1", userAgent: "test" })).token
   }
@@ -44,8 +44,12 @@ const setup = async () => {
   return { db, call, signIn }
 }
 
-const account = { id: "x", name: "X", connected: true, requiresMedia: false, maxCaptionLength: 280 }
-const stub = (workspaceId: number) => {
+const account = { id: "x", name: "X", configured: true, connected: true, requiresMedia: false, maxCaptionLength: 280 }
+const stub = (
+  workspaceId: number,
+  managed = false,
+  handoff = `https://klatch.cloud/api/oauth/inkling/start/${"A".repeat(43)}`,
+) => {
   const calls: string[] = []
   process.env.KLATCH_WORKSPACE_TOKEN = "disposable-workspace-key"
   process.env.KLATCH_WORKSPACE_ID = "42"
@@ -56,7 +60,8 @@ const stub = (workspaceId: number) => {
     expect(headers.get("authorization")).toBe("Bearer disposable-workspace-key")
     expect(headers.get("x-klatch-workspace")).toBe("42")
     expect(options.redirect).toBe("error")
-    if (input.pathname === "/api/accounts") return Response.json({ workspaceId, accounts: [account] })
+    if (input.pathname === "/api/accounts") return Response.json({ workspaceId, managed, accounts: [account] })
+    if (input.pathname === "/api/oauth/x/inkling") return Response.json({ url: handoff })
     if (input.pathname === "/api/activity") return Response.json({ items: [] })
     if (input.pathname === "/api/schedule") {
       const data = JSON.parse(String(options.body))
@@ -83,7 +88,24 @@ test("only editors and admins can access workspace data and publish", async () =
     expect(calls).toEqual([])
     const res = await call("workspace", editor)
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ connected: true, url: "https://klatch.cloud", accounts: [account], items: [] })
+    expect(await res.json()).toEqual({ connected: true, managed: false, accounts: [account], items: [], pages: [] })
+  } finally {
+    await db.close()
+  }
+})
+
+test("account handoff requires an Inkling administrator and stays on the Klatch service", async () => {
+  const { call, db, signIn } = await setup()
+  try {
+    const editor = await signIn("editor")
+    const admin = await signIn("admin")
+    const calls = stub(42, true)
+    expect((await call("accounts/x/connect", editor, {})).status).toBe(403)
+    expect(calls).toEqual([])
+    expect((await call("accounts/x/connect", admin, {})).status).toBe(200)
+    expect(calls).toEqual(["/api/accounts", "/api/oauth/x/inkling"])
+    stub(42, true, "https://example.test/oauth")
+    expect((await call("accounts/x/connect", admin, {})).status).toBe(502)
   } finally {
     await db.close()
   }

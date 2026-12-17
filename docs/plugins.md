@@ -8,20 +8,21 @@ Their screens appear under **More tools**.
 ## Publish with Klatch
 
 Klatch connects an Inkling site to its own social publishing workspace.
-Editors and admins can see connected accounts, upload photos or videos,
-publish, schedule, and cancel a scheduled post before it starts sending.
-Connect or reconnect social accounts in that workspace on Klatch.
+Administrators open **More tools → Klatch → Social accounts** and select
+**Connect**. The provider asks for permission and returns to Inkling. For
+Facebook, choose the Page to use. Administrators can reconnect or disconnect
+accounts from the same screen.
 
-1. Create a separate Klatch workspace for the client. Sign in as its owner,
-   create a developer token, and use that token with `GET /api/accounts`
-   to find the numeric `workspaceId`.
-2. Set `KLATCH_WORKSPACE_ID` and `KLATCH_WORKSPACE_TOKEN` in the site's server
-   environment and restart Inkling. The credentials must point to the same
-   workspace. For a self-hosted Klatch service, set `KLATCH_URL` to its HTTPS
-   origin.
-3. Enable **Klatch** under **Advanced setup → Plugins**. Open
-   **More tools → Klatch** and check that the connected account
-   handles match the client before sending their first post.
+Editors and admins use that screen to upload photos or videos, publish,
+schedule, and cancel scheduled posts. Scheduled posts stay tied to the account
+selected when scheduling.
+
+Operators provision each managed workspace with Klatch 0.3.0 or newer and
+install its `KLATCH_WORKSPACE_ID` and `KLATCH_WORKSPACE_TOKEN` in the site's
+server environment. Enable the Klatch plugin using `PLUGIN_AUTOENABLE` or
+under **Advanced setup → Plugins**. On the managed fleet this is handled by
+the operator through Foreman. For a self-hosted service, set `KLATCH_URL` to
+its HTTPS origin.
 
 ## Define a plugin
 
