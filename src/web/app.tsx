@@ -12,6 +12,7 @@ import {
   CircleHelp,
   Clock,
   Copy,
+  CreditCard,
   ExternalLink,
   FileText,
   Image as ImageIcon,
@@ -86,6 +87,7 @@ import type {
   Webhook,
 } from "./api.ts"
 import { api, clearToken, getToken, request, setToken } from "./api.ts"
+import { BillingScreen, type ClientBilling } from "./billing.tsx"
 import { useDraft } from "./draft/index.ts"
 import { fieldGroups } from "./fieldgroups.ts"
 import type { HelpId } from "./help.ts"
@@ -214,6 +216,7 @@ const useUnsavedWarning = (dirty: boolean): void => {
 type Route =
   | { name: "dashboard" }
   | { name: "help" }
+  | { name: "billing" }
   | { name: "activity" }
   | { name: "collection"; type: string }
   | { name: "editor"; type: string; id: string | null }
@@ -256,6 +259,7 @@ const parse = (path: string): Route => {
     return b ? { name: "editor", type: a, id: b === "new" ? null : b } : { name: "collection", type: a }
   if (head === "media") return { name: "media" }
   if (head === "help") return { name: "help" }
+  if (head === "billing") return { name: "billing" }
   if (head === "activity") return { name: "activity" }
   if (head === "types") return { name: "types", type: a }
   if (head === "taxonomy") return { name: "taxonomy" }
@@ -10294,11 +10298,34 @@ const App = () => {
     return () => removeEventListener("inkling:changed", changed)
   }, [])
   const [me, setMe] = useState<Identity | null>(null)
+  const [billing, setBilling] = useState<ClientBilling | null>(null)
+  const [billingLoading, setBillingLoading] = useState(true)
   const [booted, setBooted] = useState(false)
   const [types, setTypes] = useState<ContentType[]>([])
   const [visualPages, setVisualPages] = useState<Record<string, VisualPage>>({})
   const [plugins, setPlugins] = useState<Plugin[]>([])
   const [route, navigate] = useRoute()
+  const billingUser = me && hasRole(me.role, "admin") ? me.id : null
+  const viewingBilling = route.name === "billing"
+  useEffect(() => {
+    if (!billingUser) {
+      setBilling(null)
+      return
+    }
+    if (viewingBilling) setBillingLoading(true)
+    const abort = new AbortController()
+    void request<ClientBilling>("/billing", { signal: abort.signal })
+      .then(result => {
+        if (!abort.signal.aborted) setBilling(result)
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setBilling(null)
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setBillingLoading(false)
+      })
+    return () => abort.abort()
+  }, [billingUser, viewingBilling])
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null)
   const [changingPassword, setChangingPassword] = useState(false)
   const [navigationOpen, setNavigationOpen] = useState(false)
@@ -10476,6 +10503,13 @@ const App = () => {
       case "activity":
         if (!hasRole(me.role, "admin")) return <Note kind="warn">An admin can view site activity.</Note>
         return <ActivityScreen />
+      case "billing":
+        if (billingUser && billingLoading) return <Spinner />
+        return billingUser && billing ? (
+          <BillingScreen billing={billing} />
+        ) : (
+          <Note kind="warn">That page is unavailable.</Note>
+        )
       case "plugins":
         if (!hasRole(me.role, "admin")) return <Note kind="warn">An admin manages plugins.</Note>
         return (
@@ -10585,6 +10619,7 @@ const App = () => {
           <div className="navgroup">
             {nav({ name: "dashboard" }, "Home", LayoutGrid)}
             {nav({ name: "media" }, "Photos & files", ImageIcon)}
+            {billingUser && billing ? nav({ name: "billing" }, "Billing", CreditCard) : null}
             {ADMIN.showAssistant !== false && hasRole(me.role, "author")
               ? nav({ name: "ai" }, "Ask Inky", Sparkles)
               : null}

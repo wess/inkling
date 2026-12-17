@@ -8,6 +8,7 @@ import { assistantRoutes } from "./ai/assistant.ts"
 import { aiPublicRoutes, aiRoutes } from "./ai/index.ts"
 import { auditRoutes, registerContentAudit } from "./audit/index.ts"
 import { authRoutes } from "./auth/index.ts"
+import { billingRoutes } from "./billing/index.ts"
 import { config } from "./config/index.ts"
 import { contentTypeRoutes } from "./contenttypes/index.ts"
 import { contentVersion } from "./contentversion/index.ts"
@@ -204,6 +205,7 @@ export const createInkling = async (options: InklingOptions = {}): Promise<Inkli
     ...mcpRoutes(db, adminBase),
     ...prefixed("/api", [
       ...authRoutes(db),
+      ...billingRoutes(db),
       ...userRoutes(db),
       ...auditRoutes(db),
       ...contentTypeRoutes(db, hooks),

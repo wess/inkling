@@ -102,6 +102,14 @@ database of its own.
   writing rich text, nesting menus, scheduling releases, restoring trash,
   managing users safely, and searching or paging through large libraries
 
+## Billing
+
+An installation can show subscriptions and invoice payments to site administrators. Set
+`INKLING_BILLING_ORIGIN`, `INKLING_BILLING_CLIENT`, and `INKLING_BILLING_TOKEN` on the server.
+The token must be issued for that client by the billing service. Inkling shows **Billing** only
+after the service confirms the client. Clients can use the links on that screen to pay their own
+invoices or manage autopay.
+
 ## Inky
 
 Connect a provider under **Ask Inky → Providers** — Claude, OpenAI, Ollama on your own

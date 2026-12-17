@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.0 — 2026-12-17
+
+### Added
+
+- An optional Billing screen for site administrators. Inkling shows it after
+  Billing confirms the configured client, with subscriptions, invoice history,
+  and links to pay or manage autopay.
+
 ## 1.24.0 — 2026-12-14
 
 ### Added
