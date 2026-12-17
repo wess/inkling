@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.27.0 — 2026-12-17
+
+### Added
+
+- The optional Klatch plugin lets site editors publish and schedule social posts
+  with image or video attachments, view recent activity, and cancel scheduled
+  posts. Each site links to its own Klatch workspace through a server-side
+  token and workspace ID.
+
 ## 1.26.0 — 2026-12-17
 
 ### Added

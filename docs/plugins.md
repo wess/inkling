@@ -5,6 +5,24 @@ settings, admin panels, routes, database migrations, and hooks. Bundled plugins
 ship with Inkling; an operator enables them under **Advanced setup → Plugins**.
 Their screens appear under **More tools**.
 
+## Publish with Klatch
+
+Klatch connects an Inkling site to its own social publishing workspace.
+Editors and admins can see connected accounts, upload photos or videos,
+publish, schedule, and cancel a scheduled post before it starts sending.
+Connect or reconnect social accounts in that workspace on Klatch.
+
+1. Create a separate Klatch workspace for the client. Sign in as its owner,
+   create a developer token, and use that token with `GET /api/accounts`
+   to find the numeric `workspaceId`.
+2. Set `KLATCH_WORKSPACE_ID` and `KLATCH_WORKSPACE_TOKEN` in the site's server
+   environment and restart Inkling. The credentials must point to the same
+   workspace. For a self-hosted Klatch service, set `KLATCH_URL` to its HTTPS
+   origin.
+3. Enable **Klatch** under **Advanced setup → Plugins**. Open
+   **More tools → Klatch** and check that the connected account
+   handles match the client before sending their first post.
+
 ## Define a plugin
 
 Import the public API from `inkling/plugins`. It exports `definePlugin`, the

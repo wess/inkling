@@ -101,11 +101,16 @@ export type PluginPageHost = {
   // Moves to another sub-path with a history entry.
   readonly navigate: (path: string) => void
   // The admin's authenticated fetch. A path without a leading slash resolves
-  // against this plugin's /ext/<name>/; JSON in, JSON out, and a failure
-  // throws with the server's message.
+  // against this plugin's /ext/<name>/. Requests accept JSON or multipart
+  // forms, and a failure throws with the server's message.
   readonly request: <T>(
     path: string,
-    options?: { method?: string; body?: unknown; query?: Record<string, string | number | undefined> },
+    options?: {
+      method?: string
+      body?: unknown
+      form?: FormData
+      query?: Record<string, string | number | undefined>
+    },
   ) => Promise<T>
   readonly toast: (message: string, bad?: boolean) => void
   // The signed-in role, for hiding what the server would refuse anyway.
