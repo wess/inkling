@@ -215,3 +215,59 @@
   margin-right: 6px;
   vertical-align: middle;
 }
+.sheetimage {
+  width: 42px;
+  height: 54px;
+  object-fit: contain;
+  display: block;
+  margin: 4px 0;
+}
+.sheetgrid td:nth-child(2) > :is(.sheetimage, .sheetcover) {
+  float: left;
+  margin: 4px 6px 4px 10px;
+}
+.sheetgrid td:nth-child(2) > :is(.sheetimage, .sheetcover) + input {
+  width: calc(100% - 58px);
+  margin-top: 12px;
+}
+.sheetfile {
+  display: inline-block;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheetplaces {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+  color: var(--text2);
+  font-size: 13px;
+}
+.sheetplaces:empty {
+  display: none;
+}
+.sheetplaces select {
+  width: auto;
+  max-width: 100%;
+}
+.sheetcover {
+  width: 42px;
+  height: 54px;
+  border: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--paper2);
+  color: var(--text2);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sheetcover:hover {
+  outline: 2px solid var(--accent);
+}
+.sheetcover .sheetimage {
+  margin: 0;
+}

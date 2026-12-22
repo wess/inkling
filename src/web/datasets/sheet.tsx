@@ -20,6 +20,7 @@ import {
   visibleRows,
 } from "./model.ts"
 import { defaultView } from "./options.tsx"
+import { type Destination, Places } from "./places.tsx"
 import { Preview } from "./preview.tsx"
 import { clear, type Selection, Toolbar } from "./toolbar.tsx"
 
@@ -30,7 +31,9 @@ export function Sheet({
   picker,
   edit,
   addColumns,
-}: Workspace & { type: ContentType; addColumns?: () => void }) {
+  places,
+  openPage,
+}: Workspace & { places: Destination[]; type: ContentType; addColumns?: () => void }) {
   const columns = useMemo(() => sheetColumns(type.fields), [type.fields])
   const [rows, setRows] = useState<Row[]>([])
   const [selection, setSelection] = useState<Selection>(clear)
@@ -141,7 +144,12 @@ export function Sheet({
   async function save(publishing = false) {
     const work = publishing ? toPublish : pending
     if (publishing && !confirm(`Publish ${work.length} selected drafts to the website?`)) return
-    if (!publishing && live && !confirm(`Saving will change ${live} published rows on the website. Continue?`)) return
+    if (
+      !publishing &&
+      live &&
+      !confirm(`Saving will change ${live} published ${live === 1 ? "row" : "rows"} on the website. Continue?`)
+    )
+      return
     setMessage("")
     setError("")
     const updated = [...rows]
@@ -195,7 +203,7 @@ export function Sheet({
             ) : (
               <>
                 <Eye size={14} />
-                View & filters
+                {places.some(place => place.field) ? "Use on a page" : "View & filters"}
               </>
             )}
           </button>
@@ -211,13 +219,22 @@ export function Sheet({
           )}
         </div>
       </div>
-      {write && (
+      {!busy && (places.length > 0 || preview) && (
+        <Places
+          {...{ places, view, preview, openPage }}
+          name={type.pluralLabel}
+          disabled={!!busy || pending.length > 0}
+        />
+      )}
+      {write && !preview && (
         <p className="dim2">
           {blank
             ? "Enter a title for each new row. Paste cells from a spreadsheet to fill several rows at once."
             : live
-              ? `Saving changes ${live} published rows on the website. New rows start as drafts.`
-              : "Paste cells from a spreadsheet or edit a row. New rows start as drafts."}
+              ? `Saving changes ${live} published ${live === 1 ? "row" : "rows"} on the website. New rows start as drafts.`
+              : columns.some(field => field.type === "media" || field.type === "gallery")
+                ? "Click the picture beside a title to add or change it. New rows start as drafts."
+                : "Paste cells from a spreadsheet or edit a row. New rows start as drafts."}
         </p>
       )}
       {error && (

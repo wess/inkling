@@ -82,7 +82,7 @@ export function Actions({ count, columns, picker, total, selectAll, clear, fill,
                   type="button"
                   className="btn sm"
                   onClick={() => {
-                    fill(field, field.type === "media" ? null : "")
+                    fill(field, field.type === "media" ? null : field.type === "gallery" ? [] : "")
                     close()
                   }}
                 >

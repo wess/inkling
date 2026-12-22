@@ -364,7 +364,15 @@ an explicit second action extends it to all matching rows. Bulk edits stage
 cell changes locally. Confirmed deletion discards unsaved rows and sends saved
 ids to `POST /api/entries/bulk` in groups of 200 with action `delete`. Only
 confirmed successes leave the sheet. Refused rows retain their pending edits.
-Image previews use `GET /api/media?ids=...` in batches of up to 100 ids.
+Image and gallery previews use `GET /api/media?ids=...` in batches of up to
+100 ids. The grid resolves only the visible page. The preview resolves only
+included columns. Delivery expands published media before rendering.
+
+Studio reads visual section collection links for fixed placements. Opening
+a link targets that section in the visual editor. For configurable placements
+Studio lists dataset fields, grouping them with their visual section when
+available. The route carries a proposed view in memory. Accepting it edits
+the normal page draft, with the same undo, recovery and publishing rules.
 
 A page's `dataset` field contains a view definition. It travels through the
 ordinary validation, revision and publishing paths. Relation checks require

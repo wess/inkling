@@ -153,6 +153,9 @@
   color: var(--text2);
   font-size: 12px;
 }
+.visualrelated .btn {
+  margin: 0 6px 6px 0;
+}
 .visualrelated p {
   margin-bottom: 6px;
 }

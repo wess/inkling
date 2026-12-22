@@ -19,7 +19,8 @@ export type DatasetView = {
 export type RecordRow = { id: string; title: string; data: Record<string, unknown> }
 
 export const titleColumn = { key: "$title", type: "text", label: "Title" }
-const types = new Set(["text", "textarea", "number", "boolean", "date", "select", "url", "email", "media"])
+const types = new Set(["text", "textarea", "number", "boolean", "date", "select", "url", "email", "media", "gallery"])
+export const isImage = (type: string) => type === "media" || type === "gallery"
 export const sheetColumns = (fields: readonly Column[]): Column[] => [
   titleColumn,
   ...fields.filter(field => types.has(field.type)),
@@ -55,14 +56,14 @@ export const validColumns = (view: DatasetView, fields: readonly Column[]): bool
   const columns = viewColumns(view, fields)
   return (
     columns.length === view.columns.length + 1 &&
-    columns.every(field => field.type !== "media" || (view.sort !== field.key && !view.filters?.includes(field.key)))
+    columns.every(field => !isImage(field.type) || (view.sort !== field.key && !view.filters?.includes(field.key)))
   )
 }
 
 export const cellText = (row: RecordRow, field: Column): string => {
   if (field.key === "$title") return row.title
   const value = row.data[field.key]
-  if (value == null || field.type === "media") return ""
+  if (value == null || isImage(field.type)) return ""
   if (field.type === "boolean") return value ? "Yes" : "No"
   return field.options?.find(option => option.value === value)?.label ?? String(value)
 }

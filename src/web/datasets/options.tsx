@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react"
-import { type DatasetView, isView, sheetColumns, validColumns, viewColumns } from "../../datasets/index.ts"
+import { type DatasetView, isImage, isView, sheetColumns, validColumns, viewColumns } from "../../datasets/index.ts"
 import { api, type ContentType } from "../api.ts"
 
-export const defaultView = (type: ContentType): DatasetView => ({
-  source: type.name,
-  columns: sheetColumns(type.fields)
-    .slice(1, 4)
-    .map(field => field.key),
-})
+export function defaultView(type: ContentType): DatasetView {
+  const fields = sheetColumns(type.fields).slice(1)
+  const images = fields.filter(field => isImage(field.type))
+  const details = fields.filter(field => !isImage(field.type))
+  const brief = details.filter(field => !["textarea", "url"].includes(field.type) && !/slug$/i.test(field.key))
+  return {
+    source: type.name,
+    columns: [...images, ...(images.length ? brief : details).slice(0, 3)].slice(0, 100).map(field => field.key),
+    ...(images.length ? { layout: "cards" } : {}),
+  }
+}
 
 const toggle = (keys: string[], key: string) => (keys.includes(key) ? keys.filter(k => k !== key) : [...keys, key])
 
@@ -22,7 +27,7 @@ export function ViewOptions({
 }) {
   const fields = sheetColumns(type.fields).slice(1)
   const filters = view.filters ?? []
-  const sortable = viewColumns(view, type.fields).filter(field => field.type !== "media")
+  const sortable = viewColumns(view, type.fields).filter(field => !isImage(field.type))
   return (
     <div className="stack viewoptions">
       <label>
@@ -95,7 +100,7 @@ export function ViewOptions({
                     />
                   </td>
                   <td>
-                    {type !== "media" && (
+                    {!isImage(type) && (
                       <input
                         type="checkbox"
                         aria-label={`Allow filtering by ${label}`}
@@ -120,7 +125,15 @@ export function ViewOptions({
   )
 }
 
-export function DatasetField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
+export function DatasetField({
+  value,
+  onChange,
+  base,
+}: {
+  value: unknown
+  onChange: (value: unknown) => void
+  base: string
+}) {
   const [types, setTypes] = useState<ContentType[]>([])
   const [error, setError] = useState("")
   useEffect(() => {
@@ -162,9 +175,14 @@ export function DatasetField({ value, onChange }: { value: unknown; onChange: (v
         </div>
       )}
       {view && type ? (
-        <ViewOptions type={type} view={view} change={onChange} />
+        <>
+          <a href={`${base}/datasets/${type.name}`} target="_blank" rel="noreferrer">
+            Open {type.pluralLabel} spreadsheet in a new tab
+          </a>
+          <ViewOptions type={type} view={view} change={onChange} />
+        </>
       ) : (
-        <small>Build or edit a spreadsheet in Datasets.</small>
+        <small>Choose the spreadsheet to show here. Only published rows appear on the website.</small>
       )}
     </div>
   )

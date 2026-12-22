@@ -91,6 +91,7 @@ import { api, clearToken, getToken, request, setToken } from "./api.ts"
 import { BillingScreen, type ClientBilling } from "./billing.tsx"
 import { Datasets } from "./datasets/index.tsx"
 import { DatasetField } from "./datasets/options.tsx"
+import type { Placement } from "./datasets/places.tsx"
 import { useDraft } from "./draft/index.ts"
 import { fieldGroups } from "./fieldgroups.ts"
 import type { HelpId } from "./help.ts"
@@ -212,7 +213,7 @@ type Route =
   | { name: "activity" }
   | { name: "datasets"; type?: string }
   | { name: "collection"; type: string }
-  | { name: "editor"; type: string; id: string | null }
+  | { name: "editor"; type: string; id: string | null; placement?: Placement }
   | { name: "media" }
   | { name: "types"; type?: string }
   | { name: "taxonomy" }
@@ -314,10 +315,10 @@ const href = (route: Route): string => {
 }
 
 const useRoute = (): [Route, (route: Route) => void] => {
-  const [path, setPath] = useState(location.pathname)
+  const [route, setRoute] = useState(() => parse(location.pathname))
 
   useEffect(() => {
-    const onPop = () => setPath(location.pathname)
+    const onPop = () => setRoute(parse(location.pathname))
     addEventListener("popstate", onPop)
     return () => removeEventListener("popstate", onPop)
   }, [])
@@ -329,11 +330,11 @@ const useRoute = (): [Route, (route: Route) => void] => {
     }
     const next = `${BASE}${href(route)}`
     history.pushState({}, "", next)
-    setPath(next)
+    setRoute(route)
     scrollTo(0, 0)
   }, [])
 
-  return [useMemo(() => parse(path), [path]), go]
+  return [route, go]
 }
 
 // primitives
@@ -1409,7 +1410,7 @@ const FieldInput = ({
         )
 
       case "dataset":
-        return <DatasetField value={value} onChange={onChange} />
+        return <DatasetField base={BASE} value={value} onChange={onChange} />
       case "json":
         return (
           <textarea
@@ -1907,6 +1908,7 @@ const EntryTaxonomies = ({
 }
 
 const Editor = ({
+  placement,
   type,
   id,
   role,
@@ -1916,6 +1918,7 @@ const Editor = ({
   go,
   toast,
 }: {
+  placement?: Placement
   type: ContentType
   id: string | null
   role: string
@@ -1926,6 +1929,7 @@ const Editor = ({
   toast: (message: string, bad?: boolean) => void
 }) => {
   const [entry, setEntry] = useState<Entry | null>(null)
+  const [proposal, setProposal] = useState(placement?.view)
   const draft = useDraft(`${identityId}:${type.name}:${id ?? "new"}`)
   const { title, slug, locale, sortOrder, data } = draft.value
   const { dirty } = draft
@@ -2273,6 +2277,31 @@ const Editor = ({
         </div>
       </div>
 
+      {proposal && placement?.field && mayEdit && (
+        <Note kind="info">
+          <div className="wrap">
+            <strong>
+              Show {placement.label} in {type.fields.find(field => field.key === placement.field)?.label}?
+            </strong>
+            {data[placement.field] ? "This replaces the current view. " : null}
+            Review your changes before saving the page.
+            <button
+              type="button"
+              className="btn primary sm"
+              disabled={locked}
+              onClick={() => {
+                if (placement.field) edit(placement.field, proposal)
+                setProposal(undefined)
+              }}
+            >
+              Use {placement.label} here
+            </button>
+            <button type="button" className="btn sm" onClick={() => setProposal(undefined)}>
+              Cancel
+            </button>
+          </div>
+        </Note>
+      )}
       {liveForEditors ? (
         <Note kind="info">
           {entry?.status === "scheduled"
@@ -2356,6 +2385,8 @@ const Editor = ({
           entry={entry}
           type={type}
           definition={definition}
+          initialSection={placement?.section}
+          openDataset={name => go({ name: "datasets", type: name })}
           title={title}
           slug={slug}
           data={data}
@@ -10451,9 +10482,11 @@ const App = () => {
             types={types}
             me={me}
             refresh={loadWorkspace}
+            visualPages={visualPages}
+            openPage={(type, id, placement) => go({ name: "editor", type, id, placement })}
             open={type => go({ name: "datasets", type })}
             edit={(type, id) => go({ name: "editor", type, id })}
-            picker={props => <MediaPicker {...props} multiple={false} />}
+            picker={props => <MediaPicker {...props} />}
           />
         )
       case "collection": {
@@ -10484,6 +10517,7 @@ const App = () => {
             type={type}
             role={me.role}
             id={route.id}
+            placement={route.placement}
             canEdit={hasRole(me.role, "author")}
             canPublish={hasRole(me.role, "editor")}
             identityId={me.id}

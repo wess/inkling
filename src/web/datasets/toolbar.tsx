@@ -1,5 +1,5 @@
 import { Plus, Search, X } from "lucide-react"
-import { type Column, cellText, distinct } from "../../datasets/index.ts"
+import { type Column, cellText, distinct, isImage } from "../../datasets/index.ts"
 import type { Filters, Row, Sort } from "./model.ts"
 
 export type Selection = { query: string; filters: Filters; sort?: Sort }
@@ -21,7 +21,7 @@ export function Toolbar({
   addColumns?: () => void
 }) {
   const { query, filters } = selection
-  const available = columns.filter(f => f.type !== "media" && !Object.hasOwn(filters, f.key))
+  const available = columns.filter(f => !isImage(f.type) && !Object.hasOwn(filters, f.key))
   return (
     <div className="wrap sheetbar">
       <div className="search">

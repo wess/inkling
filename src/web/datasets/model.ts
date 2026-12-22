@@ -1,4 +1,4 @@
-import { type Column, cellText, compare, type RecordRow } from "../../datasets/index.ts"
+import { type Column, cellText, compare, isImage, type RecordRow } from "../../datasets/index.ts"
 import { api, type ContentType, type Entry, type Identity } from "../api.ts"
 
 export type Row = RecordRow & { saved?: Entry }
@@ -53,7 +53,7 @@ export const visibleRows = (rows: Row[], fields: Column[], query: string, filter
 
 function parseCell(field: Column, text: string): unknown {
   const value = text.trim()
-  if (field.type === "media") {
+  if (isImage(field.type)) {
     if (value) throw new Error("Choose images from the media library.")
     return null
   }
@@ -119,7 +119,7 @@ export function pasteRows(
     return line.reduce((next, value, i) => {
       const field = fields[first + i]
       if (!field) throw new Error("Add more columns before pasting.")
-      if (field.type === "media" && !value) return next
+      if (isImage(field.type) && !value) return next
       return changeCell(next, field, parseCell(field, value))
     }, row)
   })

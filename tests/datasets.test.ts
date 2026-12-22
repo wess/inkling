@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
+import { parseHTML } from "linkedom"
 import { sheetColumns, validColumns } from "../src/datasets/index.ts"
+import { datasetElement } from "../src/datasets/view.ts"
 import { validate } from "../src/fields/index.ts"
 import type { ContentType, Entry, Identity } from "../src/web/api.ts"
 import {
@@ -12,6 +14,8 @@ import {
   patch,
   visibleRows,
 } from "../src/web/datasets/model.ts"
+import { defaultView } from "../src/web/datasets/options.tsx"
+import { destinations } from "../src/web/datasets/places.tsx"
 
 const books = {
   name: "book",
@@ -175,4 +179,68 @@ test("a failed request leaves unconfirmed rows in the sheet", async () => {
   )
   expect([...result.removed]).toEqual([local.id])
   expect(result.errors).toEqual(["Offline"])
+})
+
+test("new catalog views include late cover and gallery fields, without exposing media ids as filters", () => {
+  const catalog: ContentType = {
+    ...books,
+    fields: [...books.fields, { type: "gallery", key: "photos", label: "Photos" }],
+  }
+  const view = defaultView(catalog)
+  expect(view.layout).toBe("cards")
+  expect(view.columns).toEqual(["cover", "photos", "genre", "price", "featured"])
+  expect(validColumns({ ...view, filters: ["photos"] }, catalog.fields)).toBe(false)
+  const { document } = parseHTML("<!doctype html><html></html>")
+  const section = datasetElement(
+    document,
+    view,
+    catalog.fields,
+    [
+      {
+        id: "a",
+        title: "Oak",
+        data: {
+          cover: { url: "/cover.png", alt: "Oak" },
+          photos: [{ url: "/1.jpg" }, { url: "/2.jpg" }, { url: "javascript:void(0)" }],
+        },
+      },
+    ],
+    "Books",
+  )
+  expect(Array.from(section.querySelectorAll("img"), image => image.getAttribute("src"))).toEqual([
+    "/cover.png",
+    "/1.jpg",
+    "/2.jpg",
+  ])
+  expect(section.querySelector("img")?.alt).toBe("Oak")
+  expect(section.querySelector('option[value="photos"]')).toBeNull()
+})
+
+test("a spreadsheet links to its own fixed sections and offers editable dataset fields", () => {
+  const page: ContentType = {
+    ...books,
+    kind: "single",
+    name: "catalog",
+    label: "Catalog",
+    fields: [{ type: "dataset", key: "featured", label: "Featured books" }],
+  }
+  const pages = {
+    catalog: {
+      sections: [
+        {
+          id: "shelf",
+          label: "Book catalog",
+          selector: ".catalog",
+          fields: [],
+          collection: { type: "book", label: "Books" },
+        },
+        { id: "more", label: "More to read", selector: ".more", fields: ["featured"] },
+      ],
+    },
+  }
+  expect(destinations([page], pages, "book")).toEqual([
+    { page, section: "shelf", label: "Book catalog" },
+    { page, section: "more", label: "More to read", field: "featured" },
+  ])
+  expect(destinations([page], pages, "author").map(p => p.section)).toEqual(["more"])
 })

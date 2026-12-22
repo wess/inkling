@@ -73,16 +73,25 @@
 .inkdataset .inkcards h3 {
   margin: 0 0 0.25em;
 }
-.inkdataset .inkcards article > div:has(img) {
+.inkdataset .inkcards article > .inkimages {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4em;
+  overflow-x: auto;
+  min-height: 14em;
   order: -1;
 }
-.inkdataset .inkcards article > div:empty {
+.inkdataset .inkcards .inkimages img {
+  flex: none;
+}
+.inkdataset .inkcards article > div:not(.inkimages):empty {
   display: none;
 }
 .inkdataset .inkcards img {
   width: 100%;
   max-width: 100%;
   height: 14em;
+  object-position: top;
   max-height: none;
 }
 .inkdataset .inkcards span {

@@ -21,6 +21,7 @@ export const Canvas = ({
   phone,
   labels,
   parts = NO_PARTS,
+  revealOnOpen = false,
 }: {
   html: string
   url: string
@@ -31,10 +32,12 @@ export const Canvas = ({
   actions?: (selection: Selection) => ContextAction[]
   phone: boolean
   parts?: SharedPart[]
+  revealOnOpen?: boolean
   labels: Record<string, string>
 }) => {
   const frame = useRef<HTMLIFrameElement>(null)
   const scroll = useRef(0)
+  const reveal = useRef(revealOnOpen)
   const bounds = useRef(new Map<string, FrameRect>())
   const [revision, setRevision] = useState(0)
   const [status, setStatus] = useState("loading")
@@ -146,6 +149,11 @@ export const Canvas = ({
     setPointed(null)
     highlight({ field: selected.field, section: selected.section, shared: selected.shared }, true)
   }, [selected.field, selected.section, selected.shared, highlight])
+  useEffect(() => {
+    if (status !== "ready" || !reveal.current) return
+    reveal.current = false
+    highlight(handler.current.selected, true)
+  }, [status, highlight])
   useEffect(() => {
     if (!pointed) highlight(selected)
   }, [pointed, selected, highlight])

@@ -1,9 +1,10 @@
 import { ChevronLeft, Plus, Table2 } from "lucide-react"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { can } from "../../auth/roles.ts"
-import type { ContentType, Identity } from "../api.ts"
+import type { ContentType, Identity, VisualPage } from "../api.ts"
 import { Columns } from "./columns.tsx"
 import type { Picker } from "./grid.tsx"
+import { destinations, type Placement } from "./places.tsx"
 import { Sheet } from "./sheet.tsx"
 import "./style.css"
 
@@ -12,20 +13,24 @@ export type Workspace = {
   open: (name?: string) => void
   edit: (type: string, id: string) => void
   picker: Picker
+  openPage: (type: string, id: string | null, placement: Placement) => void
 }
 
 export function Datasets({
   name,
   types,
+  visualPages,
   refresh,
   ...workspace
 }: Workspace & {
   name?: string
   types: ContentType[]
+  visualPages: Record<string, VisualPage>
   refresh: () => Promise<void>
 }) {
   const [adding, setAdding] = useState(false)
   const type = types.find(t => t.name === name && t.kind === "collection")
+  const places = useMemo(() => (name ? destinations(types, visualPages, name) : []), [types, visualPages, name])
   const { open, me } = workspace
   const manage = can.manageTypes(me.role)
   return (
@@ -59,6 +64,7 @@ export function Datasets({
       ) : type ? (
         <Sheet
           {...workspace}
+          places={places}
           type={type}
           addColumns={manage && !type.ownerPlugin ? () => setAdding(true) : undefined}
         />

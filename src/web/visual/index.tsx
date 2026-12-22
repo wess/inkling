@@ -28,6 +28,8 @@ export const VisualEditor = ({
   renderField,
   actions,
   openCollection,
+  openDataset,
+  initialSection,
   sharedInputs,
   role,
   onSharedState,
@@ -49,6 +51,8 @@ export const VisualEditor = ({
   onSharedState: (dirty: boolean, saving: boolean) => void
   onSharedSaved: (entryId: string, values: Record<string, unknown>) => void
   openCollection: (type: string) => void
+  openDataset: (type: string) => void
+  initialSection?: string
 }) => {
   const [website, setWebsite] = useState<Awaited<ReturnType<typeof api.website>> | null>(null)
   useEffect(() => {
@@ -57,7 +61,7 @@ export const VisualEditor = ({
       .then(setWebsite)
       .catch(() => {})
   }, [])
-  const [selected, setSelected] = useState<Selection>({ section: definition.sections[0]?.id })
+  const [selected, setSelected] = useState<Selection>({ section: initialSection ?? definition.sections[0]?.id })
   const part = website?.parts.find(item => item.id === selected.shared)
   const shared = useSharedContent(part, disabled)
   const [pending, setPending] = useState<{ selection: Selection; focus: boolean } | null>(null)
@@ -248,6 +252,7 @@ export const VisualEditor = ({
         <div className="visualcanvas" aria-busy={loading}>
           {preview ? (
             <Canvas
+              revealOnOpen={!!initialSection}
               {...preview}
               parts={website?.parts}
               selected={selected}
@@ -264,7 +269,10 @@ export const VisualEditor = ({
                 const collection = item.collection
                 return [
                   ...(collection
-                    ? [{ label: `Open ${collection.label}`, run: () => openCollection(collection.type) }]
+                    ? [
+                        { label: `Edit ${collection.label} spreadsheet`, run: () => openDataset(collection.type) },
+                        { label: `Open ${collection.label}`, run: () => openCollection(collection.type) },
+                      ]
                     : []),
                   {
                     label: "Move section up",
@@ -366,7 +374,18 @@ export const VisualEditor = ({
                 ) : null}
                 {section?.collection ? (
                   <div className="visualrelated">
-                    <p>To change the items shown here:</p>
+                    <p>
+                      This section uses the <strong>{section.collection.label}</strong> dataset.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => {
+                        if (section.collection) openDataset(section.collection.type)
+                      }}
+                    >
+                      Edit {section.collection.label} spreadsheet
+                    </button>
                     <button
                       type="button"
                       className="btn sm"
@@ -402,7 +421,7 @@ export const VisualEditor = ({
                       {errors[field.key] ? <span className="visualerror">{errors[field.key]}</span> : null}
                     </div>
                   ))
-                ) : (
+                ) : section?.collection ? null : (
                   <p className="dim">
                     This section uses content managed elsewhere on your site. Select another section to edit its words
                     or pictures.

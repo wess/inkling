@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.33.0 — 2026-12-22
+
+### Added
+
+- Click the image beside a spreadsheet title to choose or replace it.
+  Dataset views support galleries and include image columns by default.
+- **Connected to** opens the page section that uses a dataset. The visual
+  editor links back to the spreadsheet.
+- **Use on a page** lists available dataset fields by page and section.
+  Review the proposed view in the page editor before saving it.
+
 ## 1.32.0 — 2026-12-22
 
 ### Added

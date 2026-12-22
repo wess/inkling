@@ -4,6 +4,7 @@ import {
   compare,
   type DatasetView,
   distinct,
+  isImage,
   type RecordRow,
   titleColumn,
   viewColumns,
@@ -28,7 +29,7 @@ export function datasetElement(
     return node
   }
   const columns = viewColumns(view, fields)
-  const sortable = columns.filter(field => field.type !== "media")
+  const sortable = columns.filter(field => !isImage(field.type))
   const sort = sortable.find(field => field.key === view.sort) ?? titleColumn
   const cards = view.layout === "cards"
   const ordered = [...rows].sort((a, b) =>
@@ -89,9 +90,14 @@ export function datasetElement(
       const text = cellText(row, field)
       const cell = element(cards ? "div" : "td")
       const column = { "data-column": field.key }
-      if (field.type === "media") {
-        const image = row.data[field.key] as { url?: string; alt?: string } | null
-        if (safeUrl(image?.url)) cell.append(element("img", { loading: "lazy", src: image.url, alt: image.alt ?? "" }))
+      if (isImage(field.type)) {
+        const value = row.data[field.key]
+        const images = Array.isArray(value) ? value : [value]
+        cell.className = "inkimages"
+        for (const image of images) {
+          if (safeUrl(image?.url))
+            cell.append(element("img", { loading: "lazy", src: image.url, alt: image.alt ?? "" }))
+        }
       } else if (cards && field.key === "$title") cell.append(element("h3", column, text))
       else {
         if (cards && text) cell.append(element("span", {}, field.label))

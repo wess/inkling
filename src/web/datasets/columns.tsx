@@ -12,6 +12,7 @@ const kinds = {
   boolean: "Yes / No",
   url: "Link",
   media: "Image",
+  gallery: "Image gallery",
   textarea: "Long text",
   email: "Email",
 }

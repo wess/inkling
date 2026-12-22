@@ -104,9 +104,23 @@ including published rows. Restore them from Trash as drafts. Unsaved rows
 and unsaved edits on deleted rows are discarded. Rows still in use stay
 in the spreadsheet.
 
-Choose **View & filters** for an interactive preview and a template snippet.
-The preview includes unsaved edits and drafts. To let editors save different
-settings on each page, add a **Dataset view** field named `catalog` to the
+Click the picture beside the title to choose or replace the main image.
+Image and gallery columns open the same media library. New views include
+images automatically and start as cards when image columns exist.
+
+**Connected to** lists sections the site links to this collection and saved
+views on single pages. Open one to edit the page. A custom section such as
+a bookstore can have its own layout, links and checkout controls. Its page
+editor links back to the spreadsheet.
+
+Where the site offers dataset fields, choose **Use on a page**, pick a page
+and section, and configure the display. Choose **Review on page**, confirm
+the placement in the page editor, then save. The spreadsheet preview includes
+unsaved edits and drafts. Only published rows appear on the website.
+Where no fields are available, **View & filters** opens the sample layout.
+Template code lives under **For developers**.
+
+To set up a new place, add a **Dataset view** field named `catalog` to the
 page's content type. Include that field in a visual section if applicable.
 With an embedded instance created with `siteKeyName`, insert the returned HTML
 where the page template should display the catalog.
@@ -130,9 +144,9 @@ const catalog = await cms.renderDataset({
 })
 ```
 
-Title is always visible. The default is a table sorted by title (`$title`).
+Title is always visible. Omitting layout and sort gives a table sorted by title (`$title`).
 Choose up to 100 columns from text, textarea, number, boolean, date, select,
-URL, email and media fields. Media displays images. Visitors can search and
+URL, email, media and gallery fields. Media and galleries display images. Visitors can search and
 sort the other displayed values. Filters use distinct displayed values and
 combine by intersection. An empty field renders an empty string.
 

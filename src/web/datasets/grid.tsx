@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Image, X } from "lucide-react"
 import { type ReactNode, useState } from "react"
-import { type Column, cellText } from "../../datasets/index.ts"
-import type { Identity } from "../api.ts"
+import { type Column, cellText, isImage } from "../../datasets/index.ts"
+import type { Identity, Media } from "../api.ts"
+import { imageIds, Thumbnail, useImages } from "./images.tsx"
 import { canEdit, changeCell, type Row, type Sort } from "./model.ts"
 
 export type Picker = (props: {
-  value: string | null
+  multiple: boolean
+  value: string | string[] | null
   onPick: (value: string | string[] | null) => void
   onClose: () => void
 }) => ReactNode
@@ -31,31 +33,54 @@ export function Cell({
   value,
   label,
   update,
+  item,
+  compact,
   picker,
 }: {
   field: Column
   value: unknown
+  item?: Media
+  compact?: boolean
   label: string
   update: (value: unknown) => void
   picker: Picker
 }) {
   const [picking, setPicking] = useState(false)
-  if (field.type === "media")
+  if (isImage(field.type)) {
+    const ids = imageIds(value)
+    const multiple = field.type === "gallery"
     return (
       <>
-        <button type="button" className="btn ghost sm" aria-label={label} onClick={() => setPicking(true)}>
-          <Image size={14} />
-          {value ? "Replace" : "Choose"}
+        <button
+          type="button"
+          className={compact ? "sheetcover" : "btn ghost sm"}
+          title={label}
+          aria-label={label}
+          onClick={() => setPicking(true)}
+        >
+          {item ? <Thumbnail item={item} /> : <Image size={14} />}
+          {!compact && (ids.length ? (multiple ? `${ids.length} images` : "Replace") : "Choose")}
         </button>
-        {value ? (
-          <button type="button" className="btn ghost sm" aria-label={`Clear ${label}`} onClick={() => update(null)}>
+        {!compact && ids.length ? (
+          <button
+            type="button"
+            className="btn ghost sm"
+            aria-label={`Clear ${label}`}
+            onClick={() => update(multiple ? [] : null)}
+          >
             <X size={13} />
           </button>
         ) : null}
         {picking &&
-          picker({ value: typeof value === "string" ? value : null, onPick: update, onClose: () => setPicking(false) })}
+          picker({
+            multiple,
+            value: multiple ? ids : (ids[0] ?? null),
+            onPick: update,
+            onClose: () => setPicking(false),
+          })}
       </>
     )
+  }
   if (field.type === "boolean")
     return <input type="checkbox" aria-label={label} checked={!!value} onChange={e => update(e.target.checked)} />
   if (field.type === "select")
@@ -98,11 +123,14 @@ export function Grid({
   selected,
   setSelected,
 }: Props) {
+  const { media, failure } = useImages(rows, columns)
+  const cover = columns.find(field => field.type === "media") ?? columns.find(field => field.type === "gallery")
   const editable = rows.filter(row => canEdit(row, me)).map(row => row.id)
   const checked = new Set(selected)
   const count = editable.filter(id => checked.has(id)).length
   return (
     <div className="sheetgrid">
+      {failure && <p role="alert">Images could not load. {failure}</p>}
       <table>
         <thead>
           <tr>
@@ -130,7 +158,7 @@ export function Grid({
                   key={field.key}
                   aria-sort={active ? (sort.descending ? "descending" : "ascending") : "none"}
                 >
-                  {field.type === "media" ? (
+                  {isImage(field.type) ? (
                     field.label
                   ) : (
                     <button type="button" onClick={() => order(field.key)}>
@@ -193,13 +221,31 @@ export function Grid({
                     else if (j === 0) advance()
                   }}
                 >
+                  {field.key === "$title" &&
+                    cover &&
+                    (canEdit(row, me) ? (
+                      <Cell
+                        compact
+                        field={cover}
+                        picker={picker}
+                        value={row.data[cover.key]}
+                        item={media.get(imageIds(row.data[cover.key])[0])}
+                        label={`Choose ${cover.label}, row ${offset + i + 1}`}
+                        update={value => change(changeCell(row, cover, value))}
+                      />
+                    ) : (
+                      <Thumbnail item={media.get(imageIds(row.data[cover.key])[0])} />
+                    ))}
                   {canEdit(row, me) ? (
                     <Cell
                       {...{ field, picker }}
                       value={field.key === "$title" ? row.title : row.data[field.key]}
+                      item={isImage(field.type) ? media.get(imageIds(row.data[field.key])[0]) : undefined}
                       update={value => change(changeCell(row, field, value))}
                       label={`${field.label}, row ${offset + i + 1}`}
                     />
+                  ) : isImage(field.type) ? (
+                    <Thumbnail item={media.get(imageIds(row.data[field.key])[0])} />
                   ) : (
                     cellText(row, field)
                   )}
