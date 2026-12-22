@@ -47,9 +47,10 @@ export const issueSession = async (
   db: Connection,
   user: { id: string; email: string; name: string; role: string },
   context: { ip: string; userAgent: string },
+  ttl = SESSION_TTL_SECONDS,
 ): Promise<{ token: string; expiresAt: string }> => {
   const jti = id()
-  const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString()
+  const expiresAt = new Date(Date.now() + ttl * 1000).toISOString()
 
   await db.execute(
     from(sessions).insert({
@@ -65,7 +66,7 @@ export const issueSession = async (
   )
 
   const signed = await token.sign({ sub: user.id, jti, role: user.role }, config.secret, {
-    expiresIn: SESSION_TTL_SECONDS,
+    expiresIn: ttl,
   })
 
   return { token: signed, expiresAt }

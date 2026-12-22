@@ -5209,6 +5209,7 @@ const WebhooksScreen = ({ toast }: { toast: (message: string, bad?: boolean) => 
 const ACTIVITY_LABELS: Record<string, string> = {
   "auth.setup": "Created the site",
   "auth.login": "Signed in",
+  "auth.foreman": "Signed in through Foreman",
   "auth.login.failed": "Sign-in failed",
   "auth.login.throttled": "Sign-in was rate-limited",
   "auth.logout": "Signed out",

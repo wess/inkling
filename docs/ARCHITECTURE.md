@@ -1183,6 +1183,17 @@ everywhere" work server-side. Every request re-reads the user, so a demoted or
 deleted account loses access immediately rather than at token expiry. An
 unrecognized role string falls back to `viewer` rather than being trusted.
 
+A site can explicitly trust one Foreman instance by setting `FOREMAN_ORIGIN`.
+The browser posts a single-use code to `/api/auth/foreman` from that origin.
+The site redeems it over a server connection to the configured issuer, using
+its canonical `PUBLIC_URL` origin as the audience. Only the issuer supplies the
+identity. This is an email-based trust relationship, including for existing
+owners. Deleted users and the managed owner cannot sign in this way. New
+members start as editors and new Foreman owners as owners. Subsequent visits
+use the current local role. The resulting session lasts one hour in that tab,
+with the same session and user checks as a password login. Foreman sign-out
+prevents new handoffs but does not end an already issued Studio session.
+
 Login is rate-limited on three buckets: 8 attempts per account *from one
 address*, 100 per account from anywhere, and 30 per address across accounts,
 all per 15 minutes. The tight one was once keyed on the account alone, which

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.30.0 — 2026-12-22
+
+### Added
+
+- Open a site's Studio directly from Foreman under your own account. Managed
+  installations opt in with `FOREMAN_ORIGIN`. Direct Studio sign-in is unchanged.
+
 ## 1.29.0 — 2026-12-22
 
 ### Added

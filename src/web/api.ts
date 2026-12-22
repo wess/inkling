@@ -9,9 +9,17 @@ export type { AgentSelection } from "../ai/selection.ts"
 
 const TOKEN_KEY = "inkling_token"
 
-export const getToken = (): string | null => localStorage.getItem(TOKEN_KEY)
-export const setToken = (token: string): void => localStorage.setItem(TOKEN_KEY, token)
-export const clearToken = (): void => localStorage.removeItem(TOKEN_KEY)
+const FOREMAN_KEY = "inkling_foreman"
+
+export const getToken = (): string | null => sessionStorage.getItem(FOREMAN_KEY) ?? localStorage.getItem(TOKEN_KEY)
+export const setToken = (token: string): void => {
+  sessionStorage.removeItem(FOREMAN_KEY)
+  localStorage.setItem(TOKEN_KEY, token)
+}
+export const clearToken = (): void => {
+  if (sessionStorage.getItem(FOREMAN_KEY) !== null) sessionStorage.setItem(FOREMAN_KEY, "")
+  else localStorage.removeItem(TOKEN_KEY)
+}
 
 export type ApiError = Error & { status: number; code?: string; details?: unknown }
 

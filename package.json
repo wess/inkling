@@ -1,6 +1,6 @@
 {
   "name": "inkling",
-  "version": "1.29.0",
+  "version": "1.30.0",
   "packageManager": "bun@1.4.4",
   "description": "A headless CMS with a plugin system and an agent that can work the whole of it.",
   "type": "module",

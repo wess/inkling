@@ -1,13 +1,22 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
-import { request } from "../src/web/api.ts"
+import { clearToken, getToken, request } from "../src/web/api.ts"
 
 const originalLocation = Object.getOwnPropertyDescriptor(globalThis, "location")
+const originalSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage")
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
 let mock: ReturnType<typeof spyOn> | undefined
 
 const response = (body: string, status: number, type: string) => {
   const removed: string[] = []
   Object.defineProperty(globalThis, "location", { configurable: true, value: { origin: "http://test.example" } })
+  const tab = new Map<string, string>()
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => tab.get(key) ?? null,
+      setItem: (key: string, value: string) => tab.set(key, value),
+    },
+  })
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
@@ -23,6 +32,8 @@ afterEach(() => {
   mock?.mockRestore()
   if (originalLocation) Object.defineProperty(globalThis, "location", originalLocation)
   else Reflect.deleteProperty(globalThis, "location")
+  if (originalSession) Object.defineProperty(globalThis, "sessionStorage", originalSession)
+  else Reflect.deleteProperty(globalThis, "sessionStorage")
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage)
   else Reflect.deleteProperty(globalThis, "localStorage")
 })
@@ -81,4 +92,14 @@ test("a truncated Inky stream reports interruption instead of silently succeedin
   response('event: text\ndata: {"text":"Let me check"}\n\n', 200, "text/event-stream")
   const { runAgent } = await import("../src/web/api.ts")
   await expect(runAgent({ message: "Update the footer" }, () => {})).rejects.toThrow("ended before the answer finished")
+})
+
+test("a Foreman tab cannot fall back to another signed-in account after logout", () => {
+  const removed = response("{}", 200, "application/json")
+  sessionStorage.setItem("inkling_foreman", "personal")
+  expect(getToken()).toBe("personal")
+  clearToken()
+  clearToken()
+  expect(getToken()).toBeFalsy()
+  expect(removed).toEqual([])
 })

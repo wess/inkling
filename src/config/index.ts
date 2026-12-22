@@ -23,6 +23,7 @@ export const config = defineConfig({
   // stored root-relative and resolved against this, so consuming sites on
   // another origin get a URL they can actually fetch.
   publicUrl: env("PUBLIC_URL", { default: "http://localhost:4300" }),
+  foremanOrigin: env("FOREMAN_ORIGIN", { default: "" }),
   deliveryOrigins: env("DELIVERY_ORIGINS", { parse: list, default: "" }),
 
   // Postgres everywhere, development included. The SQLite driver is still

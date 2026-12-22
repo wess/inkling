@@ -267,6 +267,12 @@ const body = renderVisual(html, visual.homepage, entry.data.__layout, editing)</
     </div>
 
     <h2 id="roles">Roles</h2>
+    <p>Set <code>FOREMAN_ORIGIN</code> only if you trust that Foreman server
+    to sign people in by email, including existing owners. Use its HTTPS origin
+    without a trailing slash. Leave it empty to disable this feature. New
+    Foreman members start as editors and new Foreman owners as owners.
+    Existing users keep their current role. Sessions last one hour in the
+    Studio tab.</p>
 
     <p>A strict ladder. Every request re-reads the user, so a demotion takes effect on the next click rather than at token expiry.</p>
 
