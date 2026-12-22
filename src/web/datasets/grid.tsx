@@ -21,28 +21,25 @@ type Props = {
   edit: (id: string) => void
   remove: (row: Row) => void
   picker: Picker
-  publish: boolean
   selected: string[]
   setSelected: (ids: string[]) => void
   advance: () => void
 }
 
-function Cell({
+export function Cell({
   field,
-  row,
+  value,
   label,
-  change,
+  update,
   picker,
 }: {
   field: Column
-  row: Row
+  value: unknown
   label: string
-  change: Props["change"]
+  update: (value: unknown) => void
   picker: Picker
 }) {
   const [picking, setPicking] = useState(false)
-  const value = field.key === "$title" ? row.title : row.data[field.key]
-  const update = (next: unknown) => change(changeCell(row, field, next))
   if (field.type === "media")
     return (
       <>
@@ -98,16 +95,32 @@ export function Grid({
   remove,
   picker,
   advance,
-  publish,
   selected,
   setSelected,
 }: Props) {
+  const editable = rows.filter(row => canEdit(row, me)).map(row => row.id)
+  const checked = new Set(selected)
+  const count = editable.filter(id => checked.has(id)).length
   return (
     <div className="sheetgrid">
       <table>
         <thead>
           <tr>
-            <th>#</th>
+            <th scope="col">
+              {editable.length > 0 && (
+                <input
+                  type="checkbox"
+                  aria-label="Select editable rows on this page"
+                  title="Select editable rows on this page"
+                  checked={count === editable.length}
+                  ref={el => {
+                    if (el) el.indeterminate = count > 0 && count < editable.length
+                  }}
+                  onChange={e => setSelected(e.target.checked ? editable : [])}
+                />
+              )}
+              #
+            </th>
             {columns.map(field => {
               const active = sort?.key === field.key
               const Icon = active ? (sort.descending ? ArrowDown : ArrowUp) : ArrowUpDown
@@ -133,13 +146,13 @@ export function Grid({
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={row.id}>
+            <tr key={row.id} className={checked.has(row.id) ? "picked" : undefined}>
               <td>
-                {publish && row.saved?.status === "draft" && (
+                {canEdit(row, me) && (
                   <input
                     type="checkbox"
-                    aria-label={`Select ${row.title}`}
-                    checked={selected.includes(row.id)}
+                    aria-label={`Select ${row.title || `row ${offset + i + 1}`}`}
+                    checked={checked.has(row.id)}
                     onChange={e =>
                       setSelected(e.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id))
                     }
@@ -181,7 +194,12 @@ export function Grid({
                   }}
                 >
                   {canEdit(row, me) ? (
-                    <Cell {...{ field, row, change, picker }} label={`${field.label}, row ${offset + i + 1}`} />
+                    <Cell
+                      {...{ field, picker }}
+                      value={field.key === "$title" ? row.title : row.data[field.key]}
+                      update={value => change(changeCell(row, field, value))}
+                      label={`${field.label}, row ${offset + i + 1}`}
+                    />
                   ) : (
                     cellText(row, field)
                   )}

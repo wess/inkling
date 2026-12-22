@@ -359,6 +359,11 @@ and sorts across the loaded collection, displaying 50 rows at once. It sends
 only changed values through the entry routes. Creates start as drafts, and
 publishing selected drafts is a separate action. Writes run in sequence. If a
 row fails, the sheet keeps the completed saves and the remaining edits.
+Selection tracks editable row ids. The header selects the current page, and
+an explicit second action extends it to all matching rows. Bulk edits stage
+cell changes locally. Confirmed deletion discards unsaved rows and sends saved
+ids to `POST /api/entries/bulk` in groups of 200 with action `delete`. Only
+confirmed successes leave the sheet. Refused rows retain their pending edits.
 Image previews use `GET /api/media?ids=...` in batches of up to 100 ids.
 
 A page's `dataset` field contains a view definition. It travels through the

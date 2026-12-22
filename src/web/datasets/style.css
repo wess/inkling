@@ -191,3 +191,27 @@
     max-width: none;
   }
 }
+.sheetactions {
+  padding: 10px 12px;
+  background: var(--accentwash);
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.sheetactions strong {
+  margin-right: 6px;
+}
+.sheetactions > :is(input, select, textarea) {
+  width: auto;
+  max-width: min(100%, 240px);
+}
+.sheetgrid tr.picked td:first-child {
+  background: var(--accent);
+  color: var(--paper);
+}
+.sheetgrid tr.picked {
+  background: var(--accentwash);
+}
+.sheetgrid th input[type="checkbox"] {
+  margin-right: 6px;
+  vertical-align: middle;
+}

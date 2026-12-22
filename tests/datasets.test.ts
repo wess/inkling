@@ -2,7 +2,16 @@ import { expect, test } from "bun:test"
 import { sheetColumns, validColumns } from "../src/datasets/index.ts"
 import { validate } from "../src/fields/index.ts"
 import type { ContentType, Entry, Identity } from "../src/web/api.ts"
-import { changeCell, fromEntry, newRow, pasteRows, patch, visibleRows } from "../src/web/datasets/model.ts"
+import {
+  changeCell,
+  deleteRows,
+  fillRows,
+  fromEntry,
+  newRow,
+  pasteRows,
+  patch,
+  visibleRows,
+} from "../src/web/datasets/model.ts"
 
 const books = {
   name: "book",
@@ -101,4 +110,69 @@ test("search, exact filters and numeric sort combine without changing records or
   })
   expect(patch(saved)).toBeNull()
   expect(patch(changeCell(saved, fields[2], "12"))).toEqual({ data: { price: "12" } })
+})
+
+const bookRow = (id: string, status = "draft") =>
+  fromEntry({
+    id,
+    title: id,
+    status,
+    authorId: me.id,
+    data: { price: 10, featured: true, chapters: ["One"] },
+    contentTypeId: "book",
+    slug: id,
+    locale: "en",
+    sortOrder: 0,
+    publishedAt: null,
+    scheduledAt: null,
+    createdAt: "",
+    updatedAt: "",
+    deletedAt: null,
+  })
+
+test("bulk editing changes only selected fields, retaining previous edits and respecting row access", () => {
+  const rows = [bookRow("one"), bookRow("two", "published"), newRow(books)]
+  const ids = [rows[2].id, "one"]
+  const prices = fillRows(rows, ids, me, fields[2], "12")
+  const result = fillRows(prices, ids, me, fields[3], false)
+  expect(patch(result[0])).toEqual({ data: { price: "12", featured: false } })
+  expect(result[0].data.chapters).toEqual(["One"])
+  expect(result[1]).toBe(rows[1])
+  expect(result[2].data).toEqual({ price: "12", featured: false })
+  expect(patch(rows[0])).toBeNull()
+  expect(() => fillRows(rows, ["one", "two"], me, fields[2], "4")).toThrow("read-only")
+  const edited = fillRows(result, ["one", "two"], { ...me, role: "editor" }, fields[2], "")
+  expect(patch(edited[1])).toEqual({ data: { price: "" } })
+})
+
+test("bulk delete discards local rows, sends saved ids in batches and keeps refused rows", async () => {
+  const local = newRow(books)
+  const rows = [local, ...Array.from({ length: 201 }, (_, i) => bookRow(String(i)))]
+  const sizes: number[] = []
+  const result = await deleteRows(
+    rows,
+    () => {},
+    async ids => {
+      sizes.push(ids.length)
+      expect(ids).not.toContain(local.id)
+      return ids.map(id => (id === "13" ? { id, ok: false, error: "In use" } : { id, ok: true })).reverse()
+    },
+  )
+  expect(sizes).toEqual([200, 1])
+  expect(result.removed.size).toBe(201)
+  expect(rows.filter(row => !result.removed.has(row.id)).map(row => row.id)).toEqual(["13"])
+  expect(result.errors).toEqual(["13: In use"])
+})
+
+test("a failed request leaves unconfirmed rows in the sheet", async () => {
+  const local = newRow(books)
+  const result = await deleteRows(
+    [local, bookRow("keep")],
+    () => {},
+    async () => {
+      throw new Error("Offline")
+    },
+  )
+  expect([...result.removed]).toEqual([local.id])
+  expect(result.errors).toEqual(["Offline"])
 })

@@ -1,12 +1,24 @@
 import { Eye, Table2 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { can } from "../../auth/roles.ts"
-import { sheetColumns } from "../../datasets/index.ts"
+import { type Column, sheetColumns } from "../../datasets/index.ts"
 import { type ApiError, api, type ContentType } from "../api.ts"
 import { useUnsavedWarning } from "../unsaved.ts"
+import { Actions } from "./actions.tsx"
 import { Grid } from "./grid.tsx"
 import type { Workspace } from "./index.tsx"
-import { fromEntry, loadRows, newRow, pasteRows, patch, type Row, visibleRows } from "./model.ts"
+import {
+  canEdit,
+  deleteRows,
+  fillRows,
+  fromEntry,
+  loadRows,
+  newRow,
+  pasteRows,
+  patch,
+  type Row,
+  visibleRows,
+} from "./model.ts"
 import { defaultView } from "./options.tsx"
 import { Preview } from "./preview.tsx"
 import { clear, type Selection, Toolbar } from "./toolbar.tsx"
@@ -55,6 +67,9 @@ export function Sheet({
   const offset = page * size
   const current = visible.slice(offset, offset + size)
   const drafts = current.filter(row => row.saved?.status === "draft").map(row => row.id)
+  const chosen = selected.flatMap(id => byId.get(id) ?? [])
+  const toPublish = chosen.filter(row => row.saved?.status === "draft")
+  const editable = chosen.length ? visible.filter(row => canEdit(row, me)) : []
   // Keep the active cell in place while typing in a filtered or sorted column.
   function apply(next: Selection) {
     setSelection(next)
@@ -93,8 +108,38 @@ export function Sheet({
       setError((err as Error).message)
     }
   }
+  function fill(field: Column, value: unknown) {
+    setRows(fillRows(rows, selected, me, field, value))
+    setError("")
+    setMessage(`Updated ${field.label} in ${chosen.length} selected rows. Review before saving.`)
+  }
+  async function remove(work: Row[]) {
+    const saved = work.filter(row => row.saved)
+    const published = saved.filter(row => row.saved?.status === "published").length
+    const unsaved = work.filter(row => patch(row)).length
+    const prompt = [
+      work.length === 1 ? `Delete “${work[0].title || "Untitled row"}”?` : `Delete ${work.length} selected rows?`,
+      saved.length && "Saved rows move to Trash immediately.",
+      published && `This removes ${published} published ${published === 1 ? "row" : "rows"} from the website.`,
+      unsaved && "Unsaved changes to these rows will be lost.",
+    ]
+      .filter(Boolean)
+      .join(" ")
+    if ((saved.length || work.some(row => row.title || Object.keys(row.data).length)) && !confirm(prompt)) return
+    setError("")
+    setMessage("")
+    const { removed, errors } = await deleteRows(work, setBusy)
+    const remaining = visible.filter(row => !removed.has(row.id))
+    setRows(rows.filter(row => !removed.has(row.id)))
+    if (order) setOrder(remaining.map(row => row.id))
+    setPage(Math.min(page, Math.max(0, Math.ceil(remaining.length / size) - 1)))
+    setSelected(selected.filter(id => !removed.has(id)))
+    setBusy("")
+    if (errors.length) setError(`${work.length - removed.size} could not be deleted. ${errors[0]}`)
+    if (removed.size) setMessage(`Deleted ${removed.size} ${removed.size === 1 ? "row" : "rows"}.`)
+  }
   async function save(publishing = false) {
-    const work = publishing ? rows.filter(row => selected.includes(row.id)) : pending
+    const work = publishing ? toPublish : pending
     if (publishing && !confirm(`Publish ${work.length} selected drafts to the website?`)) return
     if (!publishing && live && !confirm(`Saving will change ${live} published rows on the website. Continue?`)) return
     setMessage("")
@@ -190,8 +235,20 @@ export function Sheet({
             add={write ? add : undefined}
             addColumns={pending.length ? undefined : addColumns}
           />
+          {chosen.length > 0 && (
+            <Actions
+              {...{ columns, picker, fill }}
+              count={chosen.length}
+              total={editable.length}
+              selectAll={() => setSelected(editable.map(row => row.id))}
+              clear={() => setSelected([])}
+              remove={() => remove(chosen)}
+              drafts={publish && !pending.length ? toPublish.length : 0}
+              publish={() => save(true)}
+            />
+          )}
           <Grid
-            {...{ picker, me, offset, columns, change, paste, selected, setSelected, publish }}
+            {...{ picker, me, offset, columns, change, paste, selected, setSelected }}
             rows={current}
             sort={selection.sort}
             order={key =>
@@ -201,10 +258,7 @@ export function Sheet({
               })
             }
             edit={id => edit(type.name, id)}
-            remove={row => {
-              setRows(rows.filter(r => r !== row))
-              if (current.length === 1 && page) setPage(page - 1)
-            }}
+            remove={row => remove([row])}
             advance={() => {
               if (offset + current.length >= visible.length) return add()
               setPage(page + 1)
@@ -227,18 +281,9 @@ export function Sheet({
           )}
           <div className="pager wrap">
             {visible.length ? `${offset + 1}–${offset + current.length} of ${visible.length}` : "0 rows"}
-            {publish && !pending.length && drafts.length > 0 && (
-              <button
-                type="button"
-                className="btn sm"
-                onClick={() => setSelected(selected.length === drafts.length ? [] : drafts)}
-              >
-                {selected.length === drafts.length ? "Clear selection" : "Select page drafts"}
-              </button>
-            )}
-            {selected.length > 0 && (
-              <button type="button" className="btn sm" disabled={!!pending.length} onClick={() => save(true)}>
-                Publish selected ({selected.length})
+            {publish && !pending.length && !chosen.length && drafts.length > 0 && (
+              <button type="button" className="btn sm" onClick={() => setSelected(drafts)}>
+                Select page drafts
               </button>
             )}
             {visible.length > size && (

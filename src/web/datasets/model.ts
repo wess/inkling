@@ -124,3 +124,37 @@ export function pasteRows(
     }, row)
   })
 }
+
+export function fillRows(rows: Row[], ids: string[], me: Identity, field: Column, value: unknown): Row[] {
+  const selected = new Set(ids)
+  return rows.map(row => {
+    if (!selected.has(row.id)) return row
+    if (!canEdit(row, me)) throw new Error("The selection includes a read-only row.")
+    return changeCell(row, field, value)
+  })
+}
+
+// The bulk endpoint reports each entry separately. Keep refused rows and
+// their unsaved edits, even if a later batch loses its connection.
+export async function deleteRows(rows: Row[], progress: (message: string) => void, trash = api.deleteEntries) {
+  const saved = rows.filter(row => row.saved)
+  const removed = new Set(rows.filter(row => !row.saved).map(row => row.id))
+  const errors: string[] = []
+  for (let i = 0; i < saved.length; i += 200) {
+    const batch = saved.slice(i, i + 200)
+    progress(`Moving rows ${i + 1}–${i + batch.length} of ${saved.length} to Trash…`)
+    try {
+      const results = await trash(batch.map(row => row.id))
+      const byId = new Map(results.map(result => [result.id, result]))
+      for (const row of batch) {
+        const result = byId.get(row.id)
+        if (result?.ok) removed.add(row.id)
+        else errors.push(`${row.title}: ${result?.error ?? "No result returned."}`)
+      }
+    } catch (err) {
+      errors.push((err as Error).message)
+      break
+    }
+  }
+  return { removed, errors }
+}

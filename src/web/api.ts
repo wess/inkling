@@ -763,6 +763,10 @@ export const api = {
   setEntryStatus: (id: string, status: "draft" | "review" | "archived") =>
     request<Entry>(`/entries/${id}/status`, { method: "POST", body: { status } }),
   deleteEntry: (id: string) => request<{ deleted: boolean }>(`/entries/${id}`, { method: "DELETE" }),
+  deleteEntries: (ids: string[]) =>
+    request<Wrapped<{ id: string; ok: boolean; error?: string }[]>>("/entries/bulk", {
+      body: { action: "delete", ids },
+    }).then(result => result.data),
   trashEntries: () => request<Wrapped<Entry[]>>("/trash/entries").then(result => result.data),
   restoreEntry: (id: string) => request<Entry>(`/trash/entries/${id}/restore`, { method: "POST" }),
   purgeEntry: (id: string) => request<{ purged: boolean }>(`/trash/entries/${id}`, { method: "DELETE" }),

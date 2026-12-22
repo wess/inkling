@@ -92,6 +92,18 @@ choose their types. In the sheet, choose **Add row** and paste tab-separated
 cells. Save rows as drafts and select the ones to publish. Saving edits to a
 published row updates it immediately. Open its row number for the full editor.
 
+Check rows individually or use the header checkbox for the current page.
+**Select all** extends the selection to every editable row matching the
+current search and filters. Select **Bulk edit**, choose a column, then
+apply a value or clear the cells. Repeat for other columns and review
+before **Save rows**. Changing the page, search, filters or sort clears
+the selection and keeps your edits.
+
+**Delete rows** asks for confirmation. Saved rows move to Trash immediately,
+including published rows. Restore them from Trash as drafts. Unsaved rows
+and unsaved edits on deleted rows are discarded. Rows still in use stay
+in the spreadsheet.
+
 Choose **View & filters** for an interactive preview and a template snippet.
 The preview includes unsaved edits and drafts. To let editors save different
 settings on each page, add a **Dataset view** field named `catalog` to the

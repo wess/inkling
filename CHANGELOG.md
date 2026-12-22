@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.32.0 — 2026-12-22
+
+### Added
+
+- Select individual dataset rows, a page, or every editable search and filter
+  match. Use **Bulk edit** to set or clear column values before saving.
+- **Delete rows** moves saved entries to Trash after confirmation and discards
+  new rows locally. Entries that cannot be deleted keep their unsaved edits.
+
 ## 1.31.1 — 2026-12-22
 
 ### Fixed
