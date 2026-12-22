@@ -57,6 +57,19 @@ const ENTRIES = {
       "Saving an already published item updates its published version. On connected pages, Edit page lets you select text and pictures or move and hide supported sections. Social posts are separate from website content.",
   },
 
+  "entry.datasets": {
+    title: "Edit a spreadsheet and add a catalog to a page",
+    what: "A dataset is a collection you can edit as a spreadsheet. The same rows can appear on several pages.",
+    steps: [
+      "Open Datasets and pick a collection. Administrators can also choose New dataset and name the columns.",
+      "Choose Add row. Type a title, then press Tab to move across. You can paste a block of cells starting in the first cell you want to fill.",
+      "Choose Save rows. An editor can select saved drafts and publish them together.",
+      "Choose View & filters to try out a table or cards. Select Filter beside a column to let visitors narrow the results.",
+      "On a page with a Dataset view field, choose the dataset, columns and filters. Save the page to keep that setup.",
+    ],
+    careful:
+      "Saving changes to a published row updates every page using it. If your page has no Dataset view field, its template needs to be connected first.",
+  },
   "entry.save": {
     title: "Saving and publishing",
     what: "Saving keeps your work in Inkling. Whether visitors can see it depends on the item's publishing status.",

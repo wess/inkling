@@ -83,6 +83,55 @@ const posts = await get<DeliveryPage<{ slug: string; title: string; data: unknow
 )
 ```
 
+## Dataset views
+
+Open **Datasets** in Studio or choose **Spreadsheet** on a collection. An
+administrator can create a dataset by naming it and its columns. Title is
+included. Paste other column headings into the first column name, then
+choose their types. In the sheet, choose **Add row** and paste tab-separated
+cells. Save rows as drafts and select the ones to publish. Saving edits to a
+published row updates it immediately. Open its row number for the full editor.
+
+Choose **View & filters** for an interactive preview and a template snippet.
+The preview includes unsaved edits and drafts. To let editors save different
+settings on each page, add a **Dataset view** field named `catalog` to the
+page's content type. Include that field in a visual section if applicable.
+With an embedded instance created with `siteKeyName`, insert the returned HTML
+where the page template should display the catalog.
+
+```ts
+const catalog = await cms.renderDataset(page.data.catalog, page.locale)
+```
+
+Editors select the dataset, table or cards, visible columns, initial sort and
+visitor filters in the page field. Save the page to keep these choices. To
+configure a fixed view directly in a template, pass a definition instead.
+
+```ts
+const catalog = await cms.renderDataset({
+  source: "book",
+  layout: "cards",
+  columns: ["cover", "author", "genre", "price"],
+  filters: ["genre", "author"],
+  sort: "price",
+  descending: false,
+})
+```
+
+Title is always visible. The default is a table sorted by title (`$title`).
+Choose up to 100 columns from text, textarea, number, boolean, date, select,
+URL, email and media fields. Media displays images. Visitors can search and
+sort the other displayed values. Filters use distinct displayed values and
+combine by intersection. An empty field renders an empty string.
+
+The helper reads every published row through the site's delivery key. Omit
+the locale to include all locales. The browser receives the selected cells,
+a stylesheet and a module from the admin mount. Keep both asset paths
+reachable. Rows are readable without scripting. For large catalogs, cache
+the HTML against `cms.contentVersion()`. For a remote site, the page's field
+provides the definition and `GET /content/:type?sort=id&order=asc` provides
+stable paging for a custom renderer. Scope the key to both types.
+
 ## Caching
 
 Authenticated delivery responses are private-cacheable and vary on

@@ -1,3 +1,4 @@
+import { isView } from "../datasets/index.ts"
 import { isFieldKey, isHandle } from "../ids/index.ts"
 
 // A content type's `fields` column is an array of these. The registry below is
@@ -20,6 +21,7 @@ export type FieldType =
   | "gallery"
   | "reference"
   | "list"
+  | "dataset"
   | "json"
   | "color"
   | "url"
@@ -306,6 +308,10 @@ const REGISTRY: Record<FieldType, Handler> = {
       }
       return rows
     },
+  },
+  dataset: {
+    empty: null,
+    coerce: value => (isView(value) ? value : err("choose a dataset and valid view options")),
   },
   json: {
     empty: null,

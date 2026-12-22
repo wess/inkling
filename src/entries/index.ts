@@ -20,6 +20,7 @@ import { allows, auth, granted, requireAuth, requireCan, requireGrant } from "..
 import { can } from "../auth/roles.ts"
 import type { ContentTypeRow } from "../contenttypes/index.ts"
 import { byId as typeById, byName as typeByName } from "../contenttypes/index.ts"
+import { type DatasetView, isView, validColumns } from "../datasets/index.ts"
 import { contains, countRows, embeds, paging, rows } from "../db/dialect.ts"
 import type { Field } from "../fields/index.ts"
 import { blank, validate } from "../fields/index.ts"
@@ -189,6 +190,7 @@ export const validateRelations = async (
   type: ContentTypeRow,
   data: Record<string, unknown>,
 ): Promise<void> => {
+  const views: { key: string; view: DatasetView }[] = []
   const mediaIds: { key: string; id: string }[] = []
   const references: { key: string; id: string; type: string }[] = []
 
@@ -196,6 +198,7 @@ export const validateRelations = async (
     for (const field of fields) {
       const key = root ?? field.key
       const value = values[field.key]
+      if (field.type === "dataset" && isView(value)) views.push({ key, view: value })
       if (field.type === "media" && typeof value === "string") mediaIds.push({ key, id: value })
       if (field.type === "gallery" && Array.isArray(value)) {
         for (const mediaId of value) if (typeof mediaId === "string") mediaIds.push({ key, id: mediaId })
@@ -216,6 +219,12 @@ export const validateRelations = async (
   collect(decodeArray<Field>(type.fields), data)
 
   const errors: { key: string; message: string }[] = []
+  for (const { key, view } of views) {
+    const source = await typeByName(db, view.source)
+    if (source?.kind !== "collection" || !validColumns(view, decodeArray<Field>(source.fields))) {
+      errors.push({ key, message: "Choose an existing collection and its available columns" })
+    }
+  }
   const requestedMedia = [...new Set(mediaIds.map(item => item.id))]
   if (requestedMedia.length > 0) {
     const found = await db.all<{ id: string }>(
@@ -487,7 +496,7 @@ export const entryRoutes = (db: Connection, hooks: Hooks): Route[] => {
         const sort = sortable.has(c.query.sort ?? "") ? (c.query.sort as string) : "updated_at"
         const order = c.query.order === "asc" ? "ASC" : "DESC"
 
-        const rows = await db.all<EntryRow>(query.orderBy(sort, order).limit(limit).offset(offset))
+        const rows = await db.all<EntryRow>(query.orderBy(sort, order).orderBy("id", "ASC").limit(limit).offset(offset))
 
         return json(c, 200, {
           data: rows.map(row => present(row, type.name)),

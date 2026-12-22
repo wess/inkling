@@ -70,7 +70,9 @@ database of its own.
 
 ## What's in the box
 
-- **Content types** you define in the admin — 18 field types including nested
+- **[Datasets](docs/delivery.md#dataset-views)** for editing collections in a spreadsheet
+  and adding searchable tables or cards to a page with `await cms.renderDataset(page.data.catalog)`
+- **Content types** you define in the admin — 19 field types including nested
   repeaters, media pickers, and cross-entry references
 - **Entries** with draft / review / scheduled / published states, full revision
   history with version previews, soft-delete and restore, per-locale slugs,

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { from } from "@wess/atlas/db/query"
 import { connect } from "@wess/atlas/db/sqlite"
 import { router } from "@wess/atlas/server"
+import { renderDataset } from "../src/datasets/render.tsx"
 import { deliveryRoutes } from "../src/delivery/index.ts"
 import { id, secretToken, sha256 } from "../src/ids/index.ts"
 import { encode } from "../src/json/index.ts"
@@ -101,7 +102,7 @@ const setup = async () => {
   const call = (path: string, headers: Record<string, string> = {}) =>
     handle(new Request(`http://localhost${path}`, { headers }))
 
-  return { db, key, call, hooks }
+  return { db, key, call, hooks, handle, insertEntry }
 }
 
 test("rejects requests without a valid API key", async () => {
@@ -372,5 +373,28 @@ test("menu page references resolve to published page URLs and respect delivery s
   const restricted = await read()
   expect(JSON.stringify(restricted)).not.toContain("/drinks/latte")
   expect(restricted.data.items.find(item => item.label === "External").url).toBe("https://example.com")
+  await db.close()
+})
+
+test("dataset views walk delivery pages, respect keys, escape cells and omit drafts and hidden columns", async () => {
+  const { db, key, handle, insertEntry } = await setup()
+  for (let i = 0; i < 102; i++) await insertEntry(`tea${i}`, `Tea <${i}>`, "published")
+  const view = { source: "drink", columns: ["price"], filters: ["price"] }
+  const html = await renderDataset(db, handle, key, "/studio", view)
+  expect(html.match(/<tr>/g)).toHaveLength(104)
+  for (let i = 0; i < 102; i++) expect(html).toContain(`Tea &lt;${i}&gt;`)
+  expect(html).not.toContain("Secret Menu")
+  expect(html).not.toContain("cup.png")
+  expect(html).not.toContain(key)
+  expect(html).toContain('src="/studio/datasets.js"')
+  expect(html).toContain('data-filter="price"')
+  const cards = await renderDataset(db, handle, key, "/", { ...view, layout: "cards", columns: ["photo", "price"] })
+  expect(cards).toContain('alt="A cup"')
+  expect(cards).toContain("<article>")
+  expect(await renderDataset(db, handle, key, "/admin", null)).toBe("")
+  const other = await renderDataset(db, handle, key, "/admin", view, "es")
+  expect(other).toContain("No items yet.")
+  await db.execute(from(apiKeys).update({ scopes: encode(["other"]) }))
+  await expect(renderDataset(db, handle, key, "/", view)).rejects.toThrow("403")
   await db.close()
 })

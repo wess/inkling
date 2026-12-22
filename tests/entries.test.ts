@@ -464,3 +464,25 @@ test("an author's own entry is theirs to change only until an editor publishes i
   expect((await asWriter("PUT", `/entries/${created.id}`, { title: "Back to me" })).status).toBe(200)
   await db.close()
 })
+
+test("a dataset field checks its source and columns again on publish", async () => {
+  const { db, typeId, call } = await setup()
+  const catalog = { key: "catalog", type: "dataset", label: "Catalog" }
+  const setFields = async (fields: unknown[]) =>
+    db.execute(
+      from(contentTypes)
+        .update({ fields: encode(fields) })
+        .where(q => q("id").equals(typeId)),
+    )
+  await setFields([catalog, { key: "price", type: "number", label: "Price" }])
+  const create = (source: string, columns: string[]) =>
+    call("POST", "/types/article/entries", { title: "List", data: { catalog: { source, columns } } })
+  expect((await create("missing", [])).status).toBe(400)
+  expect((await create("article", ["missing"])).status).toBe(400)
+  const response = await create("article", ["price"])
+  expect(response.status).toBe(201)
+  const row = (await response.json()) as { id: string }
+  await setFields([catalog])
+  expect((await call("POST", `/entries/${row.id}/publish`)).status).toBe(400)
+  await db.close()
+})

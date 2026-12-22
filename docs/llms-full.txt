@@ -1,8 +1,7 @@
 # Inkling
 
 > A content platform. You define the shapes your content has; editors fill them
-> in; your sites read the result over one HTTP API. Content is stored, not
-> rendered — Inkling never produces your markup.
+> in; your sites read the result over one HTTP API. Sites own their page templates.
 
 This is the full-context companion to `/llms.txt`. Read the smaller routing file
 first, then use this one when a task spans the product and codebase rather than
@@ -61,6 +60,13 @@ Media and reference fields arrive expanded, so a page render is one request.
 Embedded hosts can compare `inkling.contentVersion()` to invalidate delivery
 caches after content changes. Do not store an in-flight response if the counter
 changed while fetching it. It is a local counter, not a durable revision.
+
+## Datasets
+
+Collections open as spreadsheets in Studio. A `dataset` field saves a view
+definition on a page. An embedded site with `siteKeyName` inserts HTML from
+`await cms.renderDataset(page.data.catalog, page.locale)`. Each view can show
+a table or cards with search, sorting and column filters. See `delivery.md`.
 
 ## Visual editing and previews
 

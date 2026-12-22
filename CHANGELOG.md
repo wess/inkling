@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.31.0 — 2026-12-22
+
+### Added
+
+- Open **Datasets** to edit collections in a spreadsheet. Administrators can
+  create sheets and add columns. Paste blocks of cells, search, sort, combine
+  filters and publish selected drafts.
+- Add a **Dataset view** field to a page and choose table or cards, visible
+  columns, default sort and visitor filters. Embedded sites can render a
+  complete searchable catalog with `await cms.renderDataset(page.data.catalog)`.
+- Delivery lists accept `sort=id` for stable paging. The admin media list
+  accepts up to 100 comma-separated `ids` for previewing images in batches.
+
 ## 1.30.0 — 2026-12-22
 
 ### Added

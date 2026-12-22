@@ -68,7 +68,13 @@ export const buildAdmin = async (base = "/", options: AdminOptions = {}): Promis
   const prefix = base === "/" ? "" : base.replace(/\/+$/, "")
 
   const result = await Bun.build({
-    entrypoints: [join(HERE, "index.html")],
+    entrypoints: [
+      join(HERE, "index.html"),
+      join(HERE, "../datasets/datasets.ts"),
+      join(HERE, "../datasets/datasets.css"),
+    ],
+    root: join(HERE, ".."),
+    naming: { entry: "[name].[ext]" },
     target: "browser",
     minify: !isDev,
     sourcemap: isDev ? "inline" : "none",
@@ -134,7 +140,7 @@ export const buildAdmin = async (base = "/", options: AdminOptions = {}): Promis
     return new Response(file, {
       headers: {
         "content-type": file.type,
-        "cache-control": "public, max-age=31536000, immutable",
+        "cache-control": safe.startsWith("datasets.") ? "no-cache" : "public, max-age=31536000, immutable",
       },
     })
   }

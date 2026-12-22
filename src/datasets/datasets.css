@@ -1,0 +1,92 @@
+.inkdataset {
+  min-width: 0;
+  --dataset-line: color-mix(in srgb, currentColor 18%, transparent);
+}
+.inkdataset.inkdataset [hidden] {
+  display: none;
+}
+.inkdataset .inktools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.inkdataset .inktools :is(input, select, button) {
+  font: inherit;
+  font-size: 0.94em;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--dataset-line);
+  padding: 0.5em 0.7em;
+  border-radius: 0.4em;
+  width: auto;
+  max-width: 100%;
+  min-height: 2.5em;
+}
+.inkdataset .inktools input {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+.inkdataset .inktools :is(button, select) {
+  cursor: pointer;
+}
+.inkdataset .inktools option {
+  color: CanvasText;
+  background: Canvas;
+}
+.inkdataset output {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+}
+.inkdataset .inkscroll {
+  overflow-x: auto;
+}
+.inkdataset table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.inkdataset :is(th, td) {
+  padding: 0.75em;
+  text-align: start;
+  border-bottom: 1px solid var(--dataset-line);
+}
+.inkdataset img {
+  max-width: 7em;
+  max-height: 8em;
+  object-fit: contain;
+}
+.inkdataset .inkcards {
+  display: grid;
+  gap: 1.25em;
+  grid-template-columns: repeat(auto-fill, minmax(min(14em, 100%), 1fr));
+}
+.inkdataset .inkcards article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  padding: 1em;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--dataset-line);
+  border-radius: 0.5em;
+}
+.inkdataset .inkcards h3 {
+  margin: 0 0 0.25em;
+}
+.inkdataset .inkcards article > div:has(img) {
+  order: -1;
+}
+.inkdataset .inkcards article > div:empty {
+  display: none;
+}
+.inkdataset .inkcards img {
+  width: 100%;
+  max-width: 100%;
+  height: 14em;
+  max-height: none;
+}
+.inkdataset .inkcards span {
+  display: block;
+  font-size: 0.8em;
+  opacity: 0.78;
+}

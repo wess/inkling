@@ -41,6 +41,7 @@ import {
   Shapes,
   SlidersHorizontal as Sliders,
   Sparkles,
+  Table2,
   Trash2,
   Undo2,
   Upload,
@@ -88,6 +89,8 @@ import type {
 } from "./api.ts"
 import { api, clearToken, getToken, request, setToken } from "./api.ts"
 import { BillingScreen, type ClientBilling } from "./billing.tsx"
+import { Datasets } from "./datasets/index.tsx"
+import { DatasetField } from "./datasets/options.tsx"
 import { useDraft } from "./draft/index.ts"
 import { fieldGroups } from "./fieldgroups.ts"
 import type { HelpId } from "./help.ts"
@@ -105,9 +108,11 @@ import {
   setDraft,
   useInky,
 } from "./inkystore.ts"
+import { keyFromLabel } from "./key.ts"
 import { websiteNavigation } from "./navigation.ts"
 import type { AdminOptions } from "./options.ts"
 import { type Site, SitePicker } from "./sites.tsx"
+import { useUnsavedWarning } from "./unsaved.ts"
 import { VisualEditor } from "./visual/index.tsx"
 import { SharedScreen } from "./website/index.tsx"
 import { MenuLink } from "./website/link.tsx"
@@ -197,21 +202,6 @@ const fieldErrors = (error: unknown): Record<string, string> => {
   return Object.fromEntries((details?.fields ?? []).map(f => [f.key, f.message]))
 }
 
-const useUnsavedWarning = (dirty: boolean): void => {
-  useEffect(() => {
-    document.body.dataset.unsaved = dirty ? "true" : "false"
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!dirty) return
-      event.preventDefault()
-    }
-    addEventListener("beforeunload", beforeUnload)
-    return () => {
-      delete document.body.dataset.unsaved
-      removeEventListener("beforeunload", beforeUnload)
-    }
-  }, [dirty])
-}
-
 // routing
 
 type Route =
@@ -220,6 +210,7 @@ type Route =
   | { name: "help" }
   | { name: "billing" }
   | { name: "activity" }
+  | { name: "datasets"; type?: string }
   | { name: "collection"; type: string }
   | { name: "editor"; type: string; id: string | null }
   | { name: "media" }
@@ -257,6 +248,7 @@ const relative = (pathname: string): string =>
 
 const parse = (path: string): Route => {
   const [, head, a, b, ...more] = relative(path).split("/")
+  if (head === "datasets") return { name: "datasets", type: a }
   if (head === "c" && a)
     return b ? { name: "editor", type: a, id: b === "new" ? null : b } : { name: "collection", type: a }
   if (head === "home") return { name: "home" }
@@ -292,6 +284,8 @@ const href = (route: Route): string => {
   switch (route.name) {
     case "website":
       return `/website${route.part ? `/${route.part}` : ""}`
+    case "datasets":
+      return route.type ? `/datasets/${route.type}` : "/datasets"
     case "collection":
       return `/c/${route.type}`
     case "editor":
@@ -1414,6 +1408,8 @@ const FieldInput = ({
           </div>
         )
 
+      case "dataset":
+        return <DatasetField value={value} onChange={onChange} />
       case "json":
         return (
           <textarea
@@ -1730,6 +1726,9 @@ const Collection = ({ type, canWrite, go }: { type: ContentType; canWrite: boole
             <option value="published">Published</option>
             <option value="archived">Archived</option>
           </select>
+          <button type="button" className="btn" onClick={() => go({ name: "datasets", type: type.name })}>
+            <Table2 size={14} /> Spreadsheet
+          </button>
           {canWrite ? (
             <button
               type="button"
@@ -6124,19 +6123,9 @@ const FIELD_TYPES = [
   { value: "color", label: "Color" },
   { value: "url", label: "Link" },
   { value: "email", label: "Email address" },
+  { value: "dataset", label: "Dataset view" },
   { value: "json", label: "Structured data (JSON)" },
 ] as const
-
-const keyFromLabel = (value: string): string => {
-  const words = value
-    .trim()
-    .replace(/[^a-zA-Z0-9]+/g, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-  const [first = "field", ...rest] = words
-  const key = `${first.toLowerCase()}${rest.map(word => `${word[0]?.toUpperCase() ?? ""}${word.slice(1).toLowerCase()}`).join("")}`
-  return /^[a-z]/.test(key) ? key : `field${key}`
-}
 
 const blankField = (): Field => ({
   key: `field${crypto.randomUUID().replace(/-/g, "").slice(0, 8)}`,
@@ -10454,6 +10443,19 @@ const App = () => {
 
   const screen = (() => {
     switch (route.name) {
+      case "datasets":
+        return (
+          <Datasets
+            key={route.type ?? ""}
+            name={route.type}
+            types={types}
+            me={me}
+            refresh={loadWorkspace}
+            open={type => go({ name: "datasets", type })}
+            edit={(type, id) => go({ name: "editor", type, id })}
+            picker={props => <MediaPicker {...props} multiple={false} />}
+          />
+        )
       case "collection": {
         const stored = types.find(t => t.name === route.type)
         const type = stored
@@ -10661,6 +10663,7 @@ const App = () => {
           <div className="navgroup">
             {sites?.length ? nav({ name: "dashboard" }, "Switch sites", LayoutGrid) : null}
             {nav({ name: sites?.length || route.name === "home" ? "home" : "dashboard" }, "Home", LayoutGrid)}
+            {nav({ name: "datasets" }, "Datasets", Table2)}
             {nav({ name: "media" }, "Photos & files", ImageIcon)}
             {billingUser && billing ? nav({ name: "billing" }, "Billing", CreditCard) : null}
             {ADMIN.showAssistant !== false && hasRole(me.role, "author")
@@ -10795,7 +10798,10 @@ const App = () => {
           <GlobalSearch go={go} />
           <div className="topspacer" />
         </header>
-        <div className="body" key={route.name === "ai" ? "ai" : screenVersion}>
+        <div
+          className={cx("body", route.name === "datasets" && "wide")}
+          key={route.name === "ai" ? "ai" : screenVersion}
+        >
           {screen}
         </div>
       </main>

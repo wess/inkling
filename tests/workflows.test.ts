@@ -200,6 +200,10 @@ test("deleted media can be listed and restored without losing its blob", async (
   const call = (method: string, path: string) =>
     handle(new Request(`http://localhost${path}`, { method, headers: { authorization: `Bearer ${session.token}` } }))
 
+  const matches = async (ids: string) =>
+    ((await (await call("GET", `/media?ids=${ids}`)).json()) as { data: { id: string }[] }).data.map(item => item.id)
+  expect(await matches("other")).toEqual([])
+  expect(await matches(`other,${mediaId}`)).toEqual([mediaId])
   expect((await call("DELETE", `/media/${mediaId}`)).status).toBe(409)
   await db.execute(
     from(entries)
@@ -215,6 +219,7 @@ test("deleted media can be listed and restored without losing its blob", async (
       .del(),
   )
   expect((await call("DELETE", `/media/${mediaId}`)).status).toBe(200)
+  expect(await matches(mediaId)).toEqual([])
   const trashed = (await (await call("GET", "/trash/media")).json()) as { data: { id: string }[] }
   expect(trashed.data.map(item => item.id)).toEqual([mediaId])
   expect((await call("POST", `/trash/media/${mediaId}/restore`)).status).toBe(200)

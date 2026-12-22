@@ -299,7 +299,7 @@ export const deliveryRoutes = (db: Connection, hooks: Hooks): Route[] => {
             .where(q => q("t.slug").equals(c.query.term as string))
         }
 
-        const sortable = new Set(["published_at", "created_at", "updated_at", "title", "slug", "sort_order"])
+        const sortable = new Set(["published_at", "created_at", "updated_at", "title", "slug", "sort_order", "id"])
         const sort = sortable.has(c.query.sort ?? "") ? (c.query.sort as string) : "published_at"
         const order = c.query.order === "asc" ? "ASC" : "DESC"
 

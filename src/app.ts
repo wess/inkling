@@ -13,6 +13,7 @@ import { billingRoutes } from "./billing/index.ts"
 import { config } from "./config/index.ts"
 import { contentTypeRoutes } from "./contenttypes/index.ts"
 import { contentVersion } from "./contentversion/index.ts"
+import { renderDataset } from "./datasets/render.tsx"
 import { countRows } from "./db/dialect.ts"
 import { db } from "./db/index.ts"
 import { deliveryRoutes } from "./delivery/index.ts"
@@ -60,6 +61,7 @@ import { type Website, websiteRoutes } from "./website/index.ts"
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "..")
 const fromRoot = (path: string): string => (isAbsolute(path) ? path : resolve(ROOT, path))
 
+export type { DatasetView } from "./datasets/index.ts"
 export type { Surface, Surfaces } from "./design/index.ts"
 export type { VisualLayout, VisualPage, VisualPages, VisualSection } from "./visual/index.ts"
 export type { AdminOptions } from "./web/options.ts"
@@ -103,6 +105,7 @@ export type Inkling = {
   // Spread into `Bun.serve` by whoever owns the port. Values a host inheriting
   // this cannot safely forget — see the comment where it is built.
   serveOptions: { idleTimeout: number; maxRequestBodySize: number }
+  renderDataset: (view: unknown, locale?: string) => Promise<string>
   siteKey: string | null
   // The generated design stylesheet, for a host that serves it itself. A
   // function rather than a string because approved changes land at runtime.
@@ -315,6 +318,7 @@ export const createInkling = async (options: InklingOptions = {}): Promise<Inkli
   const siteKey = options.siteKeyName ? await ensureNamedKey(db, options.siteKeyName) : null
 
   return {
+    renderDataset: (view, locale) => renderDataset(db, handler, siteKey, adminBase, view, locale),
     fetch: async (request, server) => {
       const response = await handler(request, server)
       if (!unmatched(response)) return response

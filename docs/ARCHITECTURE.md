@@ -116,7 +116,7 @@ the first and skips the second.
    intervals behind
 8. Start background sweeps (`setInterval`): scheduled publishing every 60s,
    rate-limit cleanup hourly, then return
-   `{ fetch, upgrade, websocket, serveOptions, siteKey, designCss, contentVersion, adminBase, db, config, stop }`
+   `{ fetch, upgrade, websocket, serveOptions, siteKey, designCss, renderDataset, contentVersion, adminBase, db, config, stop }`
 
 `src/server.ts` then wraps that in `Bun.serve` and `withSecurityHeaders`, with a
 `fetch` that attempts the WebSocket upgrade first — once anything returns a
@@ -329,7 +329,7 @@ a storage failure rather than reporting that the database delete failed.
 ## Fields
 
 `src/fields/index.ts` is the single registry of field types — how each
-validates, what its empty value is, and what the SPA renders. 18 types
+validates, what its empty value is, and what the SPA renders. 19 types
 including `list` (a nested, recursively-validated repeater), `media`/`gallery`
 (media ids), and `reference` (entry ids).
 
@@ -350,6 +350,30 @@ enforce their declared target content type. Deleting media or an entry is
 refused while active content points to it; media used by site-level logo,
 favicon, or social-image settings is protected the same way. Deleting a content
 type is also refused while another model references it.
+
+## Datasets
+
+A dataset is a collection. Studio opens it at `/datasets/:type` and loads
+100 entries at a time in sort order with an id tie-breaker. The sheet searches
+and sorts across the loaded collection, displaying 50 rows at once. It sends
+only changed values through the entry routes. Creates start as drafts, and
+publishing selected drafts is a separate action. Writes run in sequence. If a
+row fails, the sheet keeps the completed saves and the remaining edits.
+Image previews use `GET /api/media?ids=...` in batches of up to 100 ids.
+
+A page's `dataset` field contains a view definition. It travels through the
+ordinary validation, revision and publishing paths. Relation checks require
+an existing collection and supported columns. Several pages can use the same
+rows with different layouts and filters. A page revision restores its view
+configuration. Row history belongs to the source entries.
+
+`renderDataset(view, locale?)` in `src/datasets/render.tsx` uses the embedded
+site key to walk published delivery pages in id order. It projects chosen
+columns into escaped HTML and includes the admin mount's `datasets.js` and
+`datasets.css`. These two assets revalidate because their names are stable.
+Search, sort and exact filters run in the browser against the rendered cells.
+The site owns placement and caching. Hosts without a dataset call keep their
+existing templates.
 
 ## Delivery API
 

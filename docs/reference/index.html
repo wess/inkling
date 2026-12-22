@@ -38,6 +38,7 @@
     <h2>Reference</h2>
     <ol>
       <li><a href="#delivery">Delivery API</a></li>
+      <li><a href="#datasets">Datasets</a></li>
       <li><a href="#visual">Visual page editor</a></li>
       <li><a href="#socket">Socket frames</a></li>
       <li><a href="#fields">Field types</a></li>
@@ -104,6 +105,19 @@
         something the key could not have asked for directly.
       </p>
     </div>
+
+    <h2 id="datasets">Datasets</h2>
+    <p>Open <b>Datasets</b> or choose <b>Spreadsheet</b> on a collection.
+      Administrators can create a sheet and add columns. Use <b>Add row</b> to
+      type or paste cells. New rows start as drafts. Saving a published row
+      updates every page that uses it.</p>
+    <p>Choose <b>View &amp; filters</b> to try table or card layouts and copy a template call.
+      To let editors configure each page, add a <b>Dataset view</b> field to the page type.
+      Choose columns, visitor filters and a default sort, then save the page.</p>
+    <p>For a field named <code>catalog</code>, insert the HTML from
+      <code>await cms.renderDataset(page.data.catalog, page.locale)</code> in the page template.
+      Set <code>siteKeyName</code> on the embedded instance. The helper reads published rows
+      and includes search and sort controls. See the <a href="../delivery.md">dataset examples</a>.</p>
 
     <h2 id="visual">Visual page editor</h2>
 
@@ -231,7 +245,7 @@ const body = renderVisual(html, visual.homepage, entry.data.__layout, editing)</
 
     <h2 id="fields">Field types</h2>
 
-    <p>Eighteen. Each one declares how it validates, what its empty value is, and what the editor renders.</p>
+    <p>Nineteen. Each one declares how it validates, what its empty value is, and what the editor renders.</p>
 
     <table class="table">
       <thead><tr><th>Type</th><th>Holds</th></tr></thead>
@@ -250,6 +264,7 @@ const body = renderVisual(html, visual.homepage, entry.data.__layout, editing)</
         <tr><td><code>gallery</code></td><td>Ordered images, expanded on delivery.</td></tr>
         <tr><td><code>reference</code></td><td>Entries of a declared target type, enforced on save.</td></tr>
         <tr><td><code>list</code></td><td>A repeater with its own fields. Nests, and validates recursively.</td></tr>
+        <tr><td><code>dataset</code></td><td>A collection, displayed columns, layout, visitor filters and initial sort.</td></tr>
         <tr><td><code>json</code></td><td>An arbitrary document, for the shape nothing else fits.</td></tr>
         <tr><td><code>color</code></td><td>A colour value.</td></tr>
         <tr><td><code>url</code></td><td>A URL, validated as one.</td></tr>

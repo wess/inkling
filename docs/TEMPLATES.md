@@ -35,7 +35,7 @@ A page built of sections is a `list` field.
 `list` already nests, already validates recursively (`validateDefinition` calls
 itself on `field.fields`), and already renders an editor. So:
 
-- a **section** is a field set — the same 18 field types everything else uses
+- a **section** is a field set — the same 19 field types everything else uses
 - a **page's layout** is a `sections` list field on that page's entry
 - a **theme** is a settings scope of typed tokens
 

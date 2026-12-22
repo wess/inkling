@@ -41,3 +41,12 @@ test("embedded admin options reach the document without breaking its CSP", async
   expect(html).toContain("/onboarding.pdf")
   expect(response.headers.get("content-security-policy")).toContain("'sha256-")
 })
+
+test("dataset assets work below an embedded admin mount", async () => {
+  const handle = await buildAdmin("/studio")
+  for (const name of ["datasets.js", "datasets.css"]) {
+    const response = await handle(new URL(`http://localhost/studio/${name}`))
+    expect(response.headers.get("cache-control")).toBe("no-cache")
+    expect(await response.text()).toContain("inkdataset")
+  }
+})

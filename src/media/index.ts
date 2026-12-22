@@ -244,6 +244,11 @@ export const mediaRoutes = (db: Connection, store: StorageDriver, hooks: Hooks):
         const { limit, offset, page } = paging(c.query)
 
         let query = from("media").where(q => q("deleted_at").isNull())
+        if (c.query.ids) {
+          const ids = c.query.ids.split(",")
+          if (ids.length > 100) throw badRequest("Request up to 100 media ids at a time")
+          query = query.where(q => q("id").inList(ids))
+        }
         if (c.query.folder) query = query.where(q => q("folder").equals(c.query.folder as string))
         if (c.query.q) query = query.where(q => q.raw(contains(db, "filename", c.query.q as string)))
         // `type=image` matches image/*, and so on for video/audio.
