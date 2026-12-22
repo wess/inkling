@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.29.0 — 2026-12-22
+
+### Added
+
+- Choose a linked site on arrival or use **Switch sites** from the sidebar. Each
+  destination checks its own sign-in and permissions. Single sites still open Home.
+- Foreman can manage Studio links without a separate plugin. Other site owners
+  cannot remove, demote or take over its managed owner account.
+
 ## 1.28.1 — 2026-12-17
 
 ### Fixed

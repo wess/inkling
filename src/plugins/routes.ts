@@ -14,8 +14,9 @@ import {
   post,
   put,
 } from "@wess/atlas/server"
-import { requireAuth, requireCan } from "../auth/guard.ts"
+import { requireAuth, requireCan, requireHuman } from "../auth/guard.ts"
 import { can } from "../auth/roles.ts"
+import { readSites, saveSites } from "../auth/sites.ts"
 import { body, corsAll, preflight } from "../http/index.ts"
 import { readScope } from "../settings/index.ts"
 import type { Hooks } from "./hooks.ts"
@@ -111,6 +112,10 @@ export const pluginRoutes = (db: Connection, hooks: Hooks, registry: Registry): 
 
   return [
     get(
+      "/auth/sites",
+      pipeline(requireAuth(db), requireHuman)(c => readSites(db, c)),
+    ),
+    get(
       "/plugins",
       read(async c => json(c, 200, { data: registry.all().map(summarize) })),
     ),
@@ -164,6 +169,7 @@ export const pluginRoutes = (db: Connection, hooks: Hooks, registry: Registry): 
     put(
       "/plugins/:name/settings",
       manageJson(async c => {
+        if (c.params.name === "sites") return saveSites(db, c)
         const entry = load(c.params.name ?? "")
         const declared = new Set((entry.plugin.settings ?? []).map(s => s.key))
         const input = body(c)

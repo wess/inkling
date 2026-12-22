@@ -107,6 +107,7 @@ import {
 } from "./inkystore.ts"
 import { websiteNavigation } from "./navigation.ts"
 import type { AdminOptions } from "./options.ts"
+import { type Site, SitePicker } from "./sites.tsx"
 import { VisualEditor } from "./visual/index.tsx"
 import { SharedScreen } from "./website/index.tsx"
 import { MenuLink } from "./website/link.tsx"
@@ -215,6 +216,7 @@ const useUnsavedWarning = (dirty: boolean): void => {
 
 type Route =
   | { name: "dashboard" }
+  | { name: "home" }
   | { name: "help" }
   | { name: "billing" }
   | { name: "activity" }
@@ -257,6 +259,7 @@ const parse = (path: string): Route => {
   const [, head, a, b, ...more] = relative(path).split("/")
   if (head === "c" && a)
     return b ? { name: "editor", type: a, id: b === "new" ? null : b } : { name: "collection", type: a }
+  if (head === "home") return { name: "home" }
   if (head === "media") return { name: "media" }
   if (head === "help") return { name: "help" }
   if (head === "billing") return { name: "billing" }
@@ -10308,6 +10311,7 @@ const SocialSettings = ({
 }
 
 const App = () => {
+  const [sites, setSites] = useState<Site[] | null>(null)
   const [screenVersion, setScreenVersion] = useState(0)
   useEffect(() => {
     const changed = () => setScreenVersion(value => value + 1)
@@ -10386,7 +10390,20 @@ const App = () => {
       .finally(() => setBooted(true))
   }, [loadWorkspace])
 
-  if (!booted) return <Spinner />
+  useEffect(() => {
+    if (!me) return
+    const controller = new AbortController()
+    void request<{ data: Site[] }>("/auth/sites", { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setSites(data.filter(site => new URL(site.admin).origin !== location.origin))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSites([])
+      })
+    return () => controller.abort()
+  }, [me])
+
+  if (!booted || (me && !sites)) return <Spinner />
 
   if (!me)
     return (
@@ -10611,6 +10628,12 @@ const App = () => {
       case "socialsettings":
         if (!hasRole(me.role, "admin")) return <Note kind="warn">An admin sets up social networks.</Note>
         return <SocialSettings go={go} toast={toast} />
+      case "dashboard":
+        return sites?.length ? (
+          <SitePicker sites={sites} name={ADMIN.name ?? location.hostname} open={() => go({ name: "home" })} />
+        ) : (
+          <Dashboard go={go} types={types} role={me.role} />
+        )
       default:
         return <Dashboard go={go} types={types} role={me.role} />
     }
@@ -10635,7 +10658,8 @@ const App = () => {
 
         <nav id="navigation" aria-label="Main navigation" className={cx("navigation", navigationOpen && "open")}>
           <div className="navgroup">
-            {nav({ name: "dashboard" }, "Home", LayoutGrid)}
+            {sites?.length ? nav({ name: "dashboard" }, "Switch sites", LayoutGrid) : null}
+            {nav({ name: sites?.length || route.name === "home" ? "home" : "dashboard" }, "Home", LayoutGrid)}
             {nav({ name: "media" }, "Photos & files", ImageIcon)}
             {billingUser && billing ? nav({ name: "billing" }, "Billing", CreditCard) : null}
             {ADMIN.showAssistant !== false && hasRole(me.role, "author")
@@ -10758,6 +10782,7 @@ const App = () => {
             onSignOut={async () => {
               await api.logout().catch(() => {})
               clearToken()
+              setSites(null)
               setMe(null)
             }}
           />

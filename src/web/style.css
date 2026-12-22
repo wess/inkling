@@ -3110,3 +3110,40 @@ legend > .hintdot {
   margin-top: 3px;
   color: var(--warn);
 }
+
+.sitechoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  max-width: 950px;
+  gap: 16px;
+}
+.sitechoices > * {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.sitechoices > :is(:hover, :focus-visible) {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+}
+.sitechoices strong {
+  margin-top: 14px;
+  font-size: 1.25rem;
+}
+.sitechoices span {
+  color: var(--text2);
+}
+.sitechoices b {
+  margin-top: 18px;
+  color: var(--accent);
+}

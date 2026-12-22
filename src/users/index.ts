@@ -17,6 +17,7 @@ import {
 } from "@wess/atlas/server"
 import { auth, requireAuth, requireCan } from "../auth/guard.ts"
 import { can, isRole, ROLE_LABELS, rank } from "../auth/roles.ts"
+import { managedEmail } from "../auth/sites.ts"
 import { countRows, paging } from "../db/dialect.ts"
 import { body, optionalText, requireText } from "../http/index.ts"
 import { id } from "../ids/index.ts"
@@ -101,6 +102,7 @@ export const userRoutes = (db: Connection): Route[] => {
       write(async c => {
         const input = body(c)
         const email = requireText(input, "email", "Email").toLowerCase()
+        if (email === managedEmail) throw forbidden("The managed owner is provisioned by Foreman")
         const name = requireText(input, "name", "Name")
         const password = requireText(input, "password", "Password")
         const role = optionalText(input, "role") ?? "editor"
@@ -130,6 +132,7 @@ export const userRoutes = (db: Connection): Route[] => {
 
         const actor = auth(c)
         assertOutranks(actor.role, row.role, "edit")
+        if (row.email === managedEmail && row.role === "owner") throw forbidden("Manage this owner in Foreman")
 
         const input = body(c)
         const changes: Record<string, unknown> = { updated_at: now() }
@@ -193,6 +196,7 @@ export const userRoutes = (db: Connection): Route[] => {
         const actor = auth(c)
         if (row.id === actor.id) throw badRequest("You cannot delete your own account", { code: "SELF_DELETE" })
         assertOutranks(actor.role, row.role, "delete")
+        if (row.email === managedEmail && row.role === "owner") throw forbidden("Manage this owner in Foreman")
 
         // Refuse to remove the last owner — otherwise the instance becomes
         // permanently unadministerable.

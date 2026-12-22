@@ -1408,3 +1408,20 @@ The admin prevents proposal application over unsaved manual edits and refreshes
 clean editors after successful application. Previous proposal outcomes are
 reported back as client observations; the model is instructed to read saved
 content before relying on them.
+
+## Linked Studios
+
+A group shares navigation only. Foreman maintains the group, generating a
+different password for each site's managed owner and keeping it in Foreman's
+encrypted store. Other owners can manage human accounts but cannot reset,
+demote or delete the managed owner. Its own password change uses the ordinary
+current-password check.
+
+The authenticated admin reads GET /api/auth/sites. The existing Foreman
+PUT /api/plugins/sites/settings contract accepts a linked JSON string of
+title and HTTPS admin address pairs, including an empty array to unlink.
+This works without installing the older Sites panel. Only the managed owner
+session can publish the list. Group membership gives no account or role on
+another site. The picker links directly to the destination's /home inside
+its admin mount, preserving the selection across sign-in. No credentials
+or referrer travel with the link.

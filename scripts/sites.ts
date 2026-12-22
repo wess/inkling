@@ -37,11 +37,11 @@ const SITES: readonly Site[] = [
     container: "undercover",
   },
   {
-    name: "schorror",
-    url: "https://schorror.wess.dev",
-    admin: "/admin",
+    name: "bullshitdetector",
+    url: "https://bullshit.wess.dev",
+    admin: "/studio",
     host: "gohan",
-    container: "schorror",
+    container: "bullshitdetector",
   },
   {
     name: "apothecary",
@@ -51,11 +51,11 @@ const SITES: readonly Site[] = [
     container: "apothecary",
   },
   {
-    name: "803media",
-    url: "https://803media.wess.dev",
+    name: "soleside",
+    url: "https://soleside.wess.dev",
     admin: "/studio",
     host: "gohan",
-    container: "803media",
+    container: "soleside",
   },
   {
     name: "inkling",

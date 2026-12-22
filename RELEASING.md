@@ -8,11 +8,11 @@ a redeploy. Nothing is published to npm.
 | Site | URL | Admin | Repo | Host |
 |---|---|---|---|---|
 | apothecary | https://apothecary.wess.dev | `/admin` | `wess/apothecary` (private) | gohan |
-| 803media | https://803media.wess.dev | `/studio` | `wess/803media` (private) | gohan |
+| soleside | https://soleside.wess.dev | `/studio` | sole side media | gohan |
 | inkling | https://inkling.host | `/admin` | `inkling-site` (local) | gohan |
 | warren | https://warren.wess.dev | `/admin` | `warrenpublishing` (local) | gohan |
 | undercover | https://undercover.wess.dev | `/backroom` | `undercover` (local) | gohan |
-| schorror | https://schorror.wess.dev | `/admin` | `schorror` (local) | gohan |
+| bullshitdetector | https://bullshit.wess.dev | `/studio` | bullshitdetector | gohan |
 
 AAA was retired on 2026-10-09. Its URL redirects to `wess.dev`; retained archives
 and databases are outside the active rollout.
