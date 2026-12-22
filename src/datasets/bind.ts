@@ -19,7 +19,7 @@ export function bindDataset(root: HTMLElement): () => void {
     const values = new Map(
       Array.from(
         element.querySelectorAll<HTMLElement>("[data-column]"),
-        cell => [cell.dataset.column, cell.dataset.value ?? ""] as const,
+        cell => [cell.dataset.column, cell.textContent ?? ""] as const,
       ),
     )
     return { element: element as HTMLElement, values, text: [...values.values()].join(" ").toLowerCase() }
@@ -30,7 +30,9 @@ export function bindDataset(root: HTMLElement): () => void {
     for (const row of rows) {
       const show =
         row.text.includes(query) &&
-        filters.every(input => !input.value || row.values.get(input.dataset.filter) === input.value)
+        filters.every(
+          input => !input.value || row.values.get(input.dataset.filter) === input.selectedOptions[0]?.textContent,
+        )
       row.element.hidden = !show
       if (show) count++
     }

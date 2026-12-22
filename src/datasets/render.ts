@@ -1,9 +1,9 @@
 import type { Connection } from "@wess/atlas/db/query"
-import { renderToStaticMarkup } from "react-dom/server"
+import { parseHTML } from "linkedom"
 // content
 import { byName, present } from "../contenttypes/index.ts"
 import { isView, type RecordRow } from "./index.ts"
-import { Dataset } from "./view.tsx"
+import { datasetElement } from "./view.ts"
 
 export async function renderDataset(
   db: Connection,
@@ -30,11 +30,13 @@ export async function renderDataset(
     if (!result.data.length || rows.length >= result.meta.total) break
   }
   const prefix = base === "/" ? "" : base
-  return renderToStaticMarkup(
-    <>
-      <link rel="stylesheet" href={`${prefix}/datasets.css`} />
-      <Dataset view={value} label={type.pluralLabel} fields={type.fields} rows={rows} />
-      <script type="module" src={`${prefix}/datasets.js`} />
-    </>,
-  )
+  const { document } = parseHTML("<!doctype html><html><body></body></html>")
+  const css = document.createElement("link")
+  css.setAttribute("rel", "stylesheet")
+  css.setAttribute("href", `${prefix}/datasets.css`)
+  const client = document.createElement("script")
+  client.setAttribute("type", "module")
+  client.setAttribute("src", `${prefix}/datasets.js`)
+  const section = datasetElement(document, value, type.fields, rows, type.pluralLabel)
+  return css.outerHTML + section.outerHTML + client.outerHTML
 }

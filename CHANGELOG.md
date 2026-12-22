@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.31.1 — 2026-12-22
+
+### Fixed
+
+- Embedded sites can use dataset views with their existing TypeScript settings,
+  including sites with JSX disabled. Studio and public pages share one renderer.
+
 ## 1.31.0 — 2026-12-22
 
 ### Added

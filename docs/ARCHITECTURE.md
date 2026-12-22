@@ -367,7 +367,7 @@ an existing collection and supported columns. Several pages can use the same
 rows with different layouts and filters. A page revision restores its view
 configuration. Row history belongs to the source entries.
 
-`renderDataset(view, locale?)` in `src/datasets/render.tsx` uses the embedded
+`renderDataset(view, locale?)` in `src/datasets/render.ts` uses the embedded
 site key to walk published delivery pages in id order. It projects chosen
 columns into escaped HTML and includes the admin mount's `datasets.js` and
 `datasets.css`. These two assets revalidate because their names are stable.

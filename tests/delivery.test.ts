@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { from } from "@wess/atlas/db/query"
 import { connect } from "@wess/atlas/db/sqlite"
 import { router } from "@wess/atlas/server"
-import { renderDataset } from "../src/datasets/render.tsx"
+import { renderDataset } from "../src/datasets/render.ts"
 import { deliveryRoutes } from "../src/delivery/index.ts"
 import { id, secretToken, sha256 } from "../src/ids/index.ts"
 import { encode } from "../src/json/index.ts"
@@ -388,6 +388,8 @@ test("dataset views walk delivery pages, respect keys, escape cells and omit dra
   expect(html).not.toContain(key)
   expect(html).toContain('src="/studio/datasets.js"')
   expect(html).toContain('data-filter="price"')
+  expect(html).not.toContain("Tea <")
+  expect(html).toContain('data-column="price"')
   const cards = await renderDataset(db, handle, key, "/", { ...view, layout: "cards", columns: ["photo", "price"] })
   expect(cards).toContain('alt="A cup"')
   expect(cards).toContain("<article>")

@@ -1,16 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { bindDataset } from "../../datasets/bind.ts"
 import type { DatasetView } from "../../datasets/index.ts"
-import { Dataset } from "../../datasets/view.tsx"
+import { datasetElement } from "../../datasets/view.ts"
 import { api, type ContentType, type Media } from "../api.ts"
 import type { Row } from "./model.ts"
 import { ViewOptions } from "./options.tsx"
 import "../../datasets/datasets.css"
-
-function attach(node: HTMLDivElement | null) {
-  const section = node?.querySelector<HTMLElement>(".inkdataset")
-  if (section) return bindDataset(section)
-}
 
 export function Preview({
   type,
@@ -56,13 +51,21 @@ export function Preview({
       active = false
     }
   }, [ids])
-  const records = images.length
-    ? rows.map(row => {
-        const data = { ...row.data }
-        for (const f of images) data[f.key] = media.get(String(data[f.key]))
-        return { ...row, data }
-      })
-    : rows
+  const preview = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!preview.current) return
+    const images = type.fields.filter(f => f.type === "media" && view.columns.includes(f.key))
+    const records = images.length
+      ? rows.map(row => {
+          const data = { ...row.data }
+          for (const f of images) data[f.key] = media.get(String(data[f.key]))
+          return { ...row, data }
+        })
+      : rows
+    const section = datasetElement(document, view, type.fields, records, type.pluralLabel)
+    preview.current.replaceChildren(section)
+    return bindDataset(section)
+  }, [type, view, rows, media])
   const snippet = `await cms.renderDataset(${JSON.stringify(view)})`
   return (
     <div className="sheetpreview">
@@ -95,10 +98,10 @@ export function Preview({
           {message || "Copy template code"}
         </button>
       </div>
-      <div className="card cardbody stack" key={snippet + rows.map(row => row.id).join(",")} ref={attach}>
+      <div className="card cardbody stack">
         <p className="dim2">Preview includes drafts and unsaved edits. Only published rows appear on the website.</p>
         {failure && <p role="alert">{failure}</p>}
-        <Dataset view={view} label={type.pluralLabel} fields={type.fields} rows={records} />
+        <div ref={preview} />
       </div>
     </div>
   )
