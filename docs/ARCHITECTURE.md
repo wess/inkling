@@ -1231,6 +1231,22 @@ use the current local role. The resulting session lasts one hour in that tab,
 with the same session and user checks as a password login. Foreman sign-out
 prevents new handoffs but does not end an already issued Studio session.
 
+A management handoff requires an existing local owner with the same email
+as the Foreman owner. The issuer marks these server-only tickets. A successful
+exchange returns a 60-second session, which Foreman closes after the operation.
+
+Invitations live in `user_invites` until acceptance. Only the digest of the
+seven-day token is stored. Studio reads the URL fragment and posts the token
+to `/api/auth/invite` to check it. Supplying the password claims the current
+unexpired digest and inserts the user in one transaction. Pending addresses
+cannot be provisioned by Foreman sign-in. Resends replace the digest.
+
+When `FOREMAN_ORIGIN` or the mail-only `INVITE_ORIGIN` is set, Inkling issues
+a one-use mail ticket while waiting for Foreman. Foreman retrieves its recipient
+and token at the registered origin and builds the link from the saved admin URL.
+Standalone sites can use a sending-only mail key. Failed sends leave the
+invitation available to resend or cancel.
+
 Login is rate-limited on three buckets: 8 attempts per account *from one
 address*, 100 per account from anywhere, and 30 per address across accounts,
 all per 15 minutes. The tight one was once keyed on the account alone, which

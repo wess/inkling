@@ -292,6 +292,18 @@ const body = renderVisual(html, visual.homepage, entry.data.__layout, editing)</
     </div>
 
     <h2 id="roles">Roles</h2>
+    <p>In <b>People &amp; access</b>, choose <b>Invite user</b> and enter a name,
+    email and role. The recipient has seven days to set a password of at least
+    twelve characters. Resend replaces the link. Cancel invalidates it.</p>
+    <p>Send <code>POST /api/users</code> with <code>name</code>, <code>email</code>
+    and <code>role</code>. Check <code>sent</code> for mail acceptance.
+    <code>GET /api/users</code> includes pending <code>invites</code> on page one.
+    Use <code>POST</code> or <code>DELETE</code> on
+    <code>/api/users/invites/:id</code> to resend or cancel.
+    Supplying a password creates an account immediately for existing provisioning scripts.</p>
+    <p>Managed sites use Foreman’s invite sender. For standalone mail, configure
+    <code>MAIL_ENDPOINT</code>, <code>MAIL_FROM</code> and <code>MAIL_TOKEN</code>
+    with a Resend-compatible sending service. Check <code>PUBLIC_URL</code> first.</p>
     <p>Set <code>FOREMAN_ORIGIN</code> only if you trust that Foreman server
     to sign people in by email, including existing owners. Use its HTTPS origin
     without a trailing slash. Leave it empty to disable this feature. New

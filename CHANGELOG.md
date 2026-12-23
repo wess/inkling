@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.34.0 — 2026-12-23
+
+### Added
+
+- Invite colleagues from People & access or Foreman. Each recipient sets
+  their own password through a one-use email link that expires in seven days.
+- Resend or cancel pending invitations. Only owners can invite another owner.
+- Managed Studios can use Foreman’s mail connection. Standalone installs can
+  configure a sending endpoint or a mail-only Foreman relay.
+
 ## 1.33.0 — 2026-12-22
 
 ### Added

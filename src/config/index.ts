@@ -23,6 +23,12 @@ export const config = defineConfig({
   // stored root-relative and resolved against this, so consuming sites on
   // another origin get a URL they can actually fetch.
   publicUrl: env("PUBLIC_URL", { default: "http://localhost:4300" }),
+  mail: {
+    endpoint: env("MAIL_ENDPOINT", { default: "" }),
+    token: env("MAIL_TOKEN", { default: "" }),
+    from: env("MAIL_FROM", { default: "" }),
+  },
+  inviteOrigin: env("INVITE_ORIGIN", { default: "" }),
   foremanOrigin: env("FOREMAN_ORIGIN", { default: "" }),
   deliveryOrigins: env("DELIVERY_ORIGINS", { parse: list, default: "" }),
 

@@ -17,7 +17,7 @@ test("only the configured Foreman signs in a person, preserving local roles and 
   expect(foremanRoutes(db, "/studio", "")).toEqual([])
   expect(() => foremanRoutes(db, "/studio", "http://untrusted.example")).toThrow()
   const email = "member@example.com"
-  let person = { name: "Member", email, role: "member" }
+  let person = { management: false, name: "Member", email, role: "member" }
   let called = 0
   const code = secretToken("test").slice(-43)
   const issuer = Bun.serve({
@@ -67,10 +67,16 @@ test("only the configured Foreman signs in a person, preserving local roles and 
     const member = await identity()
     expect(member).toMatchObject({ email, role: "editor" })
     expect((await identity()).id).toBe(member.id)
-    person = { name: "Owner", email: "owner@example.com", role: "owner" }
+    person = { management: false, name: "Owner", email: "owner@example.com", role: "owner" }
     expect((await identity()).role).toBe("owner")
+    person.management = true
+    expect((await (await open()).json()).user).toMatchObject({ role: "owner", email: person.email })
+    person.email = "unknown@example.com"
+    expect((await open()).status).toBe(403)
     person.email = "reader@example.com"
     const reader = await createUser(db, { ...person, role: "viewer", password: crypto.randomUUID() })
+    expect((await open()).status).toBe(403)
+    person.management = false
     expect(await identity()).toMatchObject({ id: reader.id, role: "viewer" })
     await db.execute(
       from(users)

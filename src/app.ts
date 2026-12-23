@@ -39,6 +39,7 @@ import { storageFromConfig } from "./storage/index.ts"
 import { taxonomyRoutes } from "./taxonomy/index.ts"
 import { now } from "./time/index.ts"
 import { createUser, userRoutes } from "./users/index.ts"
+import { inviteMail } from "./users/mail.ts"
 import { type VisualPages, visualRoutes } from "./visual/index.ts"
 import type { AdminOptions } from "./web/options.ts"
 import { buildAdmin } from "./web/serve.ts"
@@ -211,7 +212,7 @@ export const createInkling = async (options: InklingOptions = {}): Promise<Inkli
       ...authRoutes(db),
       ...foremanRoutes(db, adminBase),
       ...billingRoutes(db),
-      ...userRoutes(db),
+      ...userRoutes(db, inviteMail(adminBase)),
       ...auditRoutes(db),
       ...contentTypeRoutes(db, hooks),
       ...entryRoutes(db, hooks),

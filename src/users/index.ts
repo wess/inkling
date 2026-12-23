@@ -21,8 +21,11 @@ import { managedEmail } from "../auth/sites.ts"
 import { countRows, paging } from "../db/dialect.ts"
 import { body, optionalText, requireText } from "../http/index.ts"
 import { id } from "../ids/index.ts"
-import { sessions, users } from "../schema/index.ts"
+import { sessions, userInvites, users } from "../schema/index.ts"
 import { now } from "../time/index.ts"
+
+import { invitations, pending } from "./invites.ts"
+import { inviteMail } from "./mail.ts"
 
 type UserRow = {
   id: string
@@ -67,7 +70,8 @@ export const createUser = async (
   return row
 }
 
-export const userRoutes = (db: Connection): Route[] => {
+export const userRoutes = (db: Connection, mail = inviteMail("/")): Route[] => {
+  const invites = invitations(db, mail.deliver)
   const read = pipeline(requireAuth(db), requireCan(can.manageUsers, "manage users"))
   const write = pipeline(requireAuth(db), requireCan(can.manageUsers, "manage users"), parseJson)
 
@@ -80,6 +84,8 @@ export const userRoutes = (db: Connection): Route[] => {
   }
 
   return [
+    ...mail.routes,
+    ...invites.routes,
     get(
       "/users",
       read(async c => {
@@ -89,6 +95,7 @@ export const userRoutes = (db: Connection): Route[] => {
 
         return json(c, 200, {
           data: rows.map(present),
+          invites: page === 1 ? await pending(db, auth(c).role) : [],
           meta: { total: await countRows(db, query.select("COUNT(*) as total")), page, limit },
           roles: Object.entries(ROLE_LABELS)
             .filter(([value]) => rank(value) <= rank(auth(c).role))
@@ -101,6 +108,8 @@ export const userRoutes = (db: Connection): Route[] => {
       "/users",
       write(async c => {
         const input = body(c)
+        // Existing seed scripts provision byline accounts with an explicit password.
+        if (input.password === undefined) return invites.invite(c)
         const email = requireText(input, "email", "Email").toLowerCase()
         if (email === managedEmail) throw forbidden("The managed owner is provisioned by Foreman")
         const name = requireText(input, "name", "Name")
@@ -115,6 +124,7 @@ export const userRoutes = (db: Connection): Route[] => {
         const existing = await db.one(from(users).where(q => q("email").equals(email)))
         if (existing) throw conflict("That email is already registered", { code: "DUPLICATE" })
 
+        if (await db.one(from(userInvites).where(q => q("email").equals(email)))) throw conflict("Invitation pending")
         const row = await createUser(db, { email, name, password, role })
         return json(c, 201, present(row))
       }),

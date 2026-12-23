@@ -20,6 +20,15 @@ export const users = defineSchema("users", {
   deleted_at: column.text().nullable(),
 })
 
+export const userInvites = defineSchema("user_invites", {
+  id: column.text().primaryKey(),
+  email: column.text().unique(),
+  name: column.text(),
+  role: column.text(),
+  hashed_token: column.text().unique(),
+  expires_at: column.text(),
+})
+
 export const sessions = defineSchema("sessions", {
   id: column.text().primaryKey(),
   user_id: column.text().ref("users", "id"),
@@ -350,6 +359,7 @@ export const publicAiSessions = defineSchema("public_ai_sessions", {
 
 export const schemas = [
   users,
+  userInvites,
   sessions,
   contentTypes,
   entries,

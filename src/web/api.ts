@@ -95,6 +95,7 @@ export const request = async <T>(path: string, options: Options = {}): Promise<T
   return payload as T
 }
 
+export type Invitation = { id: string; email: string; name: string; role: string; expiresAt: string }
 export type Identity = { id: string; email: string; name: string; role: string; avatarId: string | null }
 
 export type FieldOption = { value: string; label: string }
@@ -897,9 +898,14 @@ export const api = {
     request<AgentKey & { key: string }>("/agents", { body: input }),
   revokeAgentKey: (id: string) => request<{ revoked: boolean }>(`/agents/${id}`, { method: "DELETE" }),
 
-  users: () => request<{ data: Identity[]; roles: FieldOption[] }>("/users", { query: { limit: 200 } }),
-  createUser: (input: { email: string; name: string; password: string; role: string }) =>
-    request<Identity>("/users", { body: input }),
+  users: () =>
+    request<{ data: Identity[]; roles: FieldOption[]; invites: Invitation[] }>("/users", { query: { limit: 200 } }),
+  inviteUser: (input: { email: string; name: string; role: string }) =>
+    request<{ sent: boolean }>("/users", { body: input }),
+  resendInvite: (id: string) => request<{ sent: boolean }>(`/users/invites/${id}`, { body: {} }),
+  cancelInvite: (id: string) => request(`/users/invites/${id}`, { method: "DELETE" }),
+  invitation: (token: string) => request<Invitation>("/auth/invite", { body: { token } }),
+  acceptInvitation: (token: string, password: string) => request("/auth/invite", { body: { token, password } }),
   updateUser: (id: string, input: Record<string, unknown>) =>
     request<Identity>(`/users/${id}`, { method: "PUT", body: input }),
   deleteUser: (id: string) => request<{ deleted: boolean }>(`/users/${id}`, { method: "DELETE" }),

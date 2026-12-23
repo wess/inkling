@@ -1,18 +1,18 @@
 import type { Connection } from "@wess/atlas/db/query"
 import { from } from "@wess/atlas/db/query"
 import type { Conn, Route } from "@wess/atlas/server"
-import { post, putHeader, text } from "@wess/atlas/server"
+import { json, post, putHeader, text } from "@wess/atlas/server"
 import { config } from "../config/index.ts"
 import { noStore } from "../http/index.ts"
 import { secretToken } from "../ids/index.ts"
-import { users } from "../schema/index.ts"
+import { userInvites, users } from "../schema/index.ts"
 import { bucketKey, clientIp, createAudit, createRateLimit, userAgent } from "../security/index.ts"
 import { now } from "../time/index.ts"
 import { createUser } from "../users/index.ts"
 import { issueSession } from "./index.ts"
 import { managedEmail } from "./sites.ts"
 
-type Person = { email: string; name: string; role: "owner" | "member" }
+type Person = { email: string; name: string; role: "owner" | "member"; management?: boolean }
 type Account = { id: string; email: string; name: string; role: string; deleted_at: string | null }
 
 async function redeem(issuer: string, code: string): Promise<Person | null> {
@@ -42,6 +42,8 @@ async function account(db: Connection, person: Person): Promise<Account | null> 
   const find = () => db.one<Account>(from(users).where(q => q("email").equals(email)))
   const existing = await find()
   if (existing) return existing.deleted_at === null ? existing : null
+
+  if (await db.one(from(userInvites).where(q => q("email").equals(email)))) return null
 
   // simultaneous first visits may race on the unique email
   try {
@@ -99,6 +101,19 @@ export function foremanRoutes(db: Connection, base: string, issuer = config.fore
       if (!code || !/^[\w-]{43}$/.test(code)) return denied()
       const person = await redeem(issuer, code).catch(() => null)
       if (!person) return denied()
+      // Server-only tickets cannot bootstrap accounts or elevate a local role.
+      if (person.management === true) {
+        if (person.role !== "owner") return denied()
+        const owner = await db.one<Account>(from(users).where(q => q("email").equals(person.email.toLowerCase())))
+        if (!owner || owner.deleted_at !== null || owner.role !== "owner") return denied()
+        const context = { ip, userAgent: userAgent(request) }
+        const session = await issueSession(db, owner, context, 60)
+        await audit.log({ userId: owner.id, event: "auth.foreman.management", ...context })
+        return json(noStore(c), 200, {
+          token: session.token,
+          user: { email: owner.email, role: owner.role, id: owner.id },
+        })
+      }
       const user = await account(db, person)
       if (!user) return denied()
       const context = { ip, userAgent: userAgent(request) }

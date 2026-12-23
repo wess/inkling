@@ -65,6 +65,7 @@ import type {
   Entry,
   Field,
   Identity,
+  Invitation,
   Media,
   MenuItem,
   Plugin,
@@ -109,6 +110,7 @@ import {
   setDraft,
   useInky,
 } from "./inkystore.ts"
+import { AcceptInvite } from "./invite.tsx"
 import { keyFromLabel } from "./key.ts"
 import { websiteNavigation } from "./navigation.ts"
 import type { AdminOptions } from "./options.ts"
@@ -5866,8 +5868,10 @@ const AgentKeys = ({ toast }: { toast: (message: string, bad?: boolean) => void 
 const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad?: boolean) => void }) => {
   const [items, setItems] = useState<Identity[]>([])
   const [roles, setRoles] = useState<{ value: string; label: string }[]>([])
+  const [invites, setInvites] = useState<Invitation[]>([])
+  const [sending, setSending] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [form, setForm] = useState({ email: "", name: "", password: "", role: "editor" })
+  const [form, setForm] = useState({ email: "", name: "", role: "editor" })
   const [fresh, setFresh] = useState<{ email: string; password: string } | null>(null)
   const [resetting, setResetting] = useState<Identity | null>(null)
   const [resetPassword, setResetPassword] = useState("")
@@ -5878,11 +5882,29 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
       .then(result => {
         setItems(result.data)
         setRoles(result.roles)
+        setInvites(result.invites ?? [])
       })
       .catch(() => {})
   }, [])
 
   useEffect(load, [load])
+
+  async function send(invite?: Invitation) {
+    setSending(true)
+    try {
+      const { sent } = invite ? await api.resendInvite(invite.id) : await api.inviteUser(form)
+      setCreating(false)
+      load()
+      toast(
+        sent ? "Invitation emailed" : "Email failed. Check the mail connection, then resend the pending invitation.",
+        !sent,
+      )
+    } catch (error) {
+      toast(errorOf(error), true)
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <>
@@ -5892,11 +5914,11 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
           type="button"
           className="btn primary rowend"
           onClick={() => {
-            setForm({ email: "", name: "", password: temporaryPassword(), role: "editor" })
+            setForm({ email: "", name: "", role: "editor" })
             setCreating(true)
           }}
         >
-          <Plus size={14} /> Add user
+          <Plus size={14} /> Invite user
         </button>
       </div>
 
@@ -5911,6 +5933,39 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
             </tr>
           </thead>
           <tbody>
+            {invites.map(invite => (
+              <tr key={invite.id}>
+                <td>
+                  {invite.name}{" "}
+                  <span className="dim2">· {Date.parse(invite.expiresAt) > Date.now() ? "Invited" : "Expired"}</span>
+                </td>
+                <td className="dim">{invite.email}</td>
+                <td>{roles.find(role => role.value === invite.role)?.label.split(" — ")[0]}</td>
+                <td>
+                  <div className="row">
+                    <button type="button" className="btn sm" disabled={sending} onClick={() => void send(invite)}>
+                      Resend
+                    </button>
+                    <button
+                      type="button"
+                      className="btn danger sm"
+                      disabled={sending}
+                      onClick={async () => {
+                        if (!confirm(`Cancel the invitation for ${invite.email}?`)) return
+                        try {
+                          await api.cancelInvite(invite.id)
+                          load()
+                        } catch (error) {
+                          toast(errorOf(error), true)
+                        }
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
             {items.map(user => (
               <tr key={user.id}>
                 <td style={{ fontWeight: 550 }}>
@@ -5933,6 +5988,7 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
                       }
                     }}
                   >
+                    {!roles.some(role => role.value === user.role) && <option value={user.role}>{user.role}</option>}
                     {roles.map(role => (
                       <option key={role.value} value={role.value}>
                         {role.label.split(" — ")[0]}
@@ -5979,7 +6035,7 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
 
       {creating ? (
         <Modal
-          title="Add a user"
+          title="Invite a user"
           onClose={() => setCreating(false)}
           footer={
             <>
@@ -5989,20 +6045,10 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
               <button
                 type="button"
                 className="btn primary"
-                onClick={async () => {
-                  try {
-                    await api.createUser(form)
-                    setFresh({ email: form.email, password: form.password })
-                    setCreating(false)
-                    setForm({ email: "", name: "", password: "", role: "editor" })
-                    load()
-                    toast("User created")
-                  } catch (error) {
-                    toast(errorOf(error), true)
-                  }
-                }}
+                disabled={sending || !form.name.trim() || !form.email.trim()}
+                onClick={() => void send()}
               >
-                Create
+                {sending ? "Sending…" : "Send invite"}
               </button>
             </>
           }
@@ -6021,27 +6067,6 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
           </label>
           <label className="f">
             <span className="fl">
-              Temporary password
-              <Hint id="users.password" />
-            </span>
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={form.password}
-              onChange={event => setForm({ ...form, password: event.target.value })}
-            />
-            <span className="fh">At least 12 characters. They can change it after signing in.</span>
-            <button
-              type="button"
-              className="btn sm"
-              style={{ marginTop: 7 }}
-              onClick={() => setForm(current => ({ ...current, password: temporaryPassword() }))}
-            >
-              Generate another
-            </button>
-          </label>
-          <label className="f">
-            <span className="fl">
               Role
               <Hint wide id="users.role" />
             </span>
@@ -6053,6 +6078,7 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
               ))}
             </select>
           </label>
+          <p className="dim">They’ll get a one-time link to set their password within seven days.</p>
         </Modal>
       ) : null}
 
@@ -10852,4 +10878,7 @@ const App = () => {
 }
 
 const root = document.getElementById("root")
-if (root) createRoot(root).render(<App />)
+if (root) {
+  const invitation = location.pathname === `${BASE}/invite`
+  createRoot(root).render(invitation ? <AcceptInvite token={location.hash.slice(1)} home={`${BASE}/home`} /> : <App />)
+}

@@ -433,12 +433,6 @@ const ENTRIES = {
       "Give the smallest role that lets somebody do their job. It is easy to raise later and awkward to explain afterwards.",
   },
 
-  "users.password": {
-    title: "Password",
-    what: "Their password for signing in here. They can change it themselves afterwards.",
-    careful: "Send it to them some way other than the same email address the account uses.",
-  },
-
   // connecting other systems
 
   "keys.what": {
