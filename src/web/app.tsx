@@ -6013,7 +6013,12 @@ const UsersScreen = ({ me, toast }: { me: Identity; toast: (message: string, bad
                         type="button"
                         className="btn danger sm"
                         onClick={async () => {
-                          if (!confirm(`Remove ${user.name}?`)) return
+                          if (
+                            !confirm(
+                              `Permanently remove ${user.email} from this site? Their content stays. Inviting them again creates a new account.`,
+                            )
+                          )
+                            return
                           try {
                             await api.deleteUser(user.id)
                             load()

@@ -7,7 +7,7 @@ import { managedEmail } from "../src/auth/sites.ts"
 import { config } from "../src/config/index.ts"
 import { sha256 } from "../src/ids/index.ts"
 import { up } from "../src/migrate/index.ts"
-import { userInvites, users } from "../src/schema/index.ts"
+import { agentKeys, foremanRevocations, mcpOauthCodes, sessions, userInvites, users } from "../src/schema/index.ts"
 import { createUser, userRoutes } from "../src/users/index.ts"
 import { inviteMail } from "../src/users/mail.ts"
 
@@ -53,7 +53,9 @@ test("only the recipient can activate a pending account, once, with the assigned
   expect(pending.sent).toBe(false)
   expect(JSON.stringify(pending).includes(token)).toBe(false)
   expect(await db.one(from(users).where(q => q("email").equals(email)))).toBeNull()
-  expect((await call("/users", input, owner)).status).toBe(409)
+  const pendingConflict = await call("/users", input, owner)
+  expect(pendingConflict.status).toBe(409)
+  expect((await pendingConflict.json()).code).toBe("INVITE_PENDING")
   const path = `/users/invites/${pending.id}`
   const previous = token
   sent = true
@@ -69,7 +71,9 @@ test("only the recipient can activate a pending account, once, with the assigned
   expect((await accept()).status).toBe(200)
   expect((await accept()).status).toBe(400)
   expect((await (await call("/auth/login", { email, password })).json()).user).toMatchObject(input)
-  expect((await call("/users", input, owner)).status).toBe(409)
+  const registered = await call("/users", input, owner)
+  expect(registered.status).toBe(409)
+  expect((await registered.json()).code).toBe("DUPLICATE")
   const next = await (await call("/users", { ...input, email: "another@example.com", role: "owner" }, owner)).json()
   const url = `/users/invites/${next.id}`
   expect((await call(url, {}, admin)).status).toBe(403)
@@ -122,4 +126,103 @@ test("standalone mail uses the configured admin path and managed mail tickets ar
   } finally {
     server.stop(true)
   }
+})
+
+test("removing a user frees their address without restoring credentials or the old role", async () => {
+  const db = connect({ driver: "sqlite", path: ":memory:" })
+  await up(db, "./migrations")
+  const owner = await createUser(db, {
+    name: "Owner",
+    email: "owner@example.com",
+    password: crypto.randomUUID(),
+    role: "owner",
+  })
+  const info = { ip: "127.0.0.1", userAgent: "tests" }
+  const admin = await issueSession(db, owner, info)
+  let token = ""
+  const handle = router(
+    ...authRoutes(db),
+    ...userRoutes(db, {
+      routes: [],
+      deliver: async letter => {
+        token = letter.token
+        return true
+      },
+    }),
+  )
+  const call = (path: string, body?: object, bearer = admin.token, method = "POST") =>
+    handle(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: { authorization: `Bearer ${bearer}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    )
+  const email = "again@example.com"
+  const password = crypto.randomUUID()
+  const original = await createUser(db, { name: "Old", email, password, role: "admin" })
+  const session = await issueSession(db, original, info)
+  const expires_at = new Date(Date.now() + 60000).toISOString()
+  await db.execute(
+    from(agentKeys).insert({
+      id: "old",
+      name: "key",
+      hashed_key: "old",
+      hashed_refresh: "refresh",
+      prefix: "test",
+      grants: "[]",
+      user_id: original.id,
+      created_at: new Date().toISOString(),
+      expires_at,
+    }),
+  )
+  await db.execute(
+    from(mcpOauthCodes).insert({
+      hashed_code: "old",
+      user_id: original.id,
+      client_id: "client",
+      redirect_uri: "url",
+      challenge: "old",
+      resource: "url",
+      expires_at,
+    }),
+  )
+  await db.execute(
+    from(userInvites).insert({
+      id: "old",
+      name: "Old",
+      email,
+      role: "admin",
+      hashed_token: await sha256("stale"),
+      expires_at,
+    }),
+  )
+  expect((await call(`/users/${original.id}`, undefined, admin.token, "DELETE")).status).toBe(200)
+  expect(await db.one(from(users).where(q => q("id").equals(original.id)))).toBeNull()
+  expect(await db.one(from(sessions).where(q => q("user_id").equals(original.id)))).toBeNull()
+  expect(await db.one(from(agentKeys))).toBeNull()
+  expect(await db.one(from(mcpOauthCodes))).toBeNull()
+  expect(await db.one(from(userInvites))).toBeNull()
+  expect((await call("/auth/me", undefined, session.token, "GET")).status).toBe(401)
+  expect(await db.one(from(foremanRevocations))).not.toBeNull()
+  const input = { name: "New", email: email.toUpperCase(), role: "viewer" }
+  expect((await call("/users", input)).status).toBe(201)
+  const fresh = crypto.randomUUID()
+  expect((await call("/auth/invite", { token, password: fresh })).status).toBe(200)
+  expect(await db.one(from(foremanRevocations))).toBeNull()
+  expect((await call("/auth/login", { email, password })).status).toBe(401)
+  const { user } = await (await call("/auth/login", { email, password: fresh })).json()
+  expect(user).toMatchObject({ email, name: "New", role: "viewer" })
+  expect(user.id).not.toBe(original.id)
+
+  // An earlier release removed users by setting deleted_at and reserving the address.
+  await db.execute(
+    from(users)
+      .update({ deleted_at: new Date().toISOString() })
+      .where(q => q("id").equals(user.id)),
+  )
+  expect((await call("/users", input)).status).toBe(201)
+  expect(await db.one(from(users).where(q => q("id").equals(user.id)))).toBeNull()
+  expect((await call("/auth/invite", { token, password: crypto.randomUUID() })).status).toBe(200)
+  await db.close()
 })

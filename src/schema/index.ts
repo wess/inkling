@@ -20,6 +20,10 @@ export const users = defineSchema("users", {
   deleted_at: column.text().nullable(),
 })
 
+export const foremanRevocations = defineSchema("foreman_revocations", {
+  email_hash: column.text().primaryKey(),
+})
+
 export const userInvites = defineSchema("user_invites", {
   id: column.text().primaryKey(),
   email: column.text().unique(),
@@ -359,6 +363,7 @@ export const publicAiSessions = defineSchema("public_ai_sessions", {
 
 export const schemas = [
   users,
+  foremanRevocations,
   userInvites,
   sessions,
   contentTypes,

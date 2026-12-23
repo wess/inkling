@@ -10,6 +10,7 @@ import { secretToken } from "../src/ids/index.ts"
 import { up } from "../src/migrate/index.ts"
 import { users } from "../src/schema/index.ts"
 import { createUser } from "../src/users/index.ts"
+import { removeUser } from "../src/users/remove.ts"
 
 test("only the configured Foreman signs in a person, preserving local roles and deletions", async () => {
   const db = connect({ driver: "sqlite", path: ":memory:" })
@@ -83,6 +84,9 @@ test("only the configured Foreman signs in a person, preserving local roles and 
         .update({ deleted_at: new Date().toISOString() })
         .where(q => q("id").equals(reader.id)),
     )
+    expect((await open()).status).toBe(403)
+    await removeUser(db, { ...reader, deleted_at: new Date().toISOString() })
+    expect(await db.one(from(users).where(q => q("id").equals(reader.id)))).toBeNull()
     expect((await open()).status).toBe(403)
     person.email = managedEmail
     expect((await open()).status).toBe(403)

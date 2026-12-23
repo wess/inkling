@@ -5,10 +5,11 @@ import { json, post, putHeader, text } from "@wess/atlas/server"
 import { config } from "../config/index.ts"
 import { noStore } from "../http/index.ts"
 import { secretToken } from "../ids/index.ts"
-import { userInvites, users } from "../schema/index.ts"
+import { foremanRevocations, userInvites, users } from "../schema/index.ts"
 import { bucketKey, clientIp, createAudit, createRateLimit, userAgent } from "../security/index.ts"
 import { now } from "../time/index.ts"
 import { createUser } from "../users/index.ts"
+import { emailHash } from "../users/remove.ts"
 import { issueSession } from "./index.ts"
 import { managedEmail } from "./sites.ts"
 
@@ -43,6 +44,7 @@ async function account(db: Connection, person: Person): Promise<Account | null> 
   const existing = await find()
   if (existing) return existing.deleted_at === null ? existing : null
 
+  if (await db.one(from(foremanRevocations).where(q => q("email_hash").equals(emailHash(email))))) return null
   if (await db.one(from(userInvites).where(q => q("email").equals(email)))) return null
 
   // simultaneous first visits may race on the unique email

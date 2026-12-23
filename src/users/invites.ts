@@ -18,11 +18,12 @@ import { can, isRole, rank } from "../auth/roles.ts"
 import { managedEmail } from "../auth/sites.ts"
 import { body, noStore, requireText } from "../http/index.ts"
 import { id, secretToken, sha256 } from "../ids/index.ts"
-import { userInvites, users } from "../schema/index.ts"
+import { foremanRevocations, userInvites, users } from "../schema/index.ts"
 import { bucketKey, clientIp, createAudit, createRateLimit } from "../security/index.ts"
 import { at, now } from "../time/index.ts"
 import { createUser } from "./index.ts"
 import type { Deliver } from "./mail.ts"
+import { emailHash, releaseEmail } from "./remove.ts"
 
 type Invite = { id: string; email: string; name: string; role: string; expires_at: string }
 const present = ({ id, email, name, role, expires_at }: Invite) => ({ id, email, name, role, expiresAt: expires_at })
@@ -61,8 +62,7 @@ export function invitations(db: Connection, deliver: Deliver) {
     if (!isRole(role)) throw badRequest("Unknown role")
     if (rank(role) > rank(auth(c).role)) throw forbidden("You cannot invite someone above your role")
     await limit(`invite:send:${auth(c).id}`)
-    if (await db.one(from(users).where(q => q("email").equals(email))))
-      throw conflict("That email is already registered")
+    await releaseEmail(db, email)
     const row = { id: id(), name, email, role, expires_at: expiry() }
     const token = secretToken("invite")
     const inserted = await db.execute(
@@ -71,7 +71,7 @@ export function invitations(db: Connection, deliver: Deliver) {
         .onConflict({ target: ["email"], action: "nothing" })
         .returning("id"),
     )
-    if (!inserted.length) throw conflict("That email already has a pending invitation")
+    if (!inserted.length) throw conflict("That email already has a pending invitation", { code: "INVITE_PENDING" })
     return send(c, row, token)
   }
 
@@ -135,6 +135,11 @@ export function invitations(db: Connection, deliver: Deliver) {
           const claimed = await tx.execute(valid().del().returning("id"))
           if (!claimed.length) throw invalid()
           if (await tx.one(from(users).where(q => q("email").equals(row.email)))) throw invalid()
+          await tx.execute(
+            from(foremanRevocations)
+              .where(q => q("email_hash").equals(emailHash(row.email)))
+              .del(),
+          )
           return createUser(tx, { email: row.email, name: row.name, role: row.role, password })
         })
         await audit.log({ userId: user.id, event: "users.invite.accept", ip })

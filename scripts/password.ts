@@ -75,7 +75,7 @@ if (!user) {
   // public login form, not on a shell the operator already owns — and being coy
   // here would only make a typo look like a broken script.
   const deleted = accounts.find(account => account.email.toLowerCase() === email)
-  if (deleted) die(`"${email}" is in the trash. Restore it in the admin before setting a password.`)
+  if (deleted) die(`"${email}" was removed. Send a new invitation from People & access.`)
   die(`No account with the email "${email}". Run with no arguments to list them.`)
 }
 

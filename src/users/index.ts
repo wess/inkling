@@ -21,11 +21,11 @@ import { managedEmail } from "../auth/sites.ts"
 import { countRows, paging } from "../db/dialect.ts"
 import { body, optionalText, requireText } from "../http/index.ts"
 import { id } from "../ids/index.ts"
-import { sessions, userInvites, users } from "../schema/index.ts"
+import { foremanRevocations, sessions, userInvites, users } from "../schema/index.ts"
 import { now } from "../time/index.ts"
-
 import { invitations, pending } from "./invites.ts"
 import { inviteMail } from "./mail.ts"
+import { emailHash, releaseEmail, removeUser } from "./remove.ts"
 
 type UserRow = {
   id: string
@@ -121,11 +121,18 @@ export const userRoutes = (db: Connection, mail = inviteMail("/")): Route[] => {
           throw badRequest(`Role must be one of: ${Object.keys(ROLE_LABELS).join(", ")}`, { code: "BAD_ROLE" })
         assertOutranks(auth(c).role, role, "create")
 
-        const existing = await db.one(from(users).where(q => q("email").equals(email)))
-        if (existing) throw conflict("That email is already registered", { code: "DUPLICATE" })
+        await releaseEmail(db, email)
 
         if (await db.one(from(userInvites).where(q => q("email").equals(email)))) throw conflict("Invitation pending")
-        const row = await createUser(db, { email, name, password, role })
+        const row = await db.transaction(async tx => {
+          const created = await createUser(tx, { email, name, password, role })
+          await tx.execute(
+            from(foremanRevocations)
+              .where(q => q("email_hash").equals(emailHash(email)))
+              .del(),
+          )
+          return created
+        })
         return json(c, 201, present(row))
       }),
     ),
@@ -223,18 +230,7 @@ export const userRoutes = (db: Connection, mail = inviteMail("/")): Route[] => {
           }
         }
 
-        await db.execute(
-          from(users)
-            .update({ deleted_at: now(), updated_at: now() })
-            .where(q => q("id").equals(row.id)),
-        )
-        await db.execute(
-          from(sessions)
-            .update({ revoked_at: now() })
-            .where(q => q("user_id").equals(row.id))
-            .where(q => q("revoked_at").isNull()),
-        )
-
+        await removeUser(db, row)
         return json(c, 200, { deleted: true, id: row.id })
       }),
     ),

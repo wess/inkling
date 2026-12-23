@@ -295,6 +295,10 @@ const body = renderVisual(html, visual.homepage, entry.data.__layout, editing)</
     <p>In <b>People &amp; access</b>, choose <b>Invite user</b> and enter a name,
     email and role. The recipient has seven days to set a password of at least
     twelve characters. Resend replaces the link. Cancel invalidates it.</p>
+    <p><b>Remove user</b> (<code>DELETE /api/users/:id</code>) permanently deletes
+    the site account and its credentials. Their content stays. You can invite
+    the same address immediately. They choose a new password and receive only
+    the role on the new invitation.</p>
     <p>Send <code>POST /api/users</code> with <code>name</code>, <code>email</code>
     and <code>role</code>. Check <code>sent</code> for mail acceptance.
     <code>GET /api/users</code> includes pending <code>invites</code> on page one.

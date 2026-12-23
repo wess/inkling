@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.34.1 — 2026-12-23
+
+### Fixed
+
+- Removing a Studio user deletes the site account and its credentials. You can
+  invite the same email again, including addresses removed before this fix.
+- Studio distinguishes pending invitations from existing accounts.
+
 ## 1.34.0 — 2026-12-23
 
 ### Added

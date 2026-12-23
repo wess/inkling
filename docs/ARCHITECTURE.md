@@ -320,7 +320,7 @@ Slug uniqueness is per `(content_type_id, locale)` and ignores soft-deleted
 rows, so restoring from trash never collides. It is enforced in `src/entries`
 rather than by a unique index, because partial indexes aren't portable.
 
-**Soft deletion**: `entries`, `media`, and `users` carry `deleted_at`. All list
+**Soft deletion**: `entries` and `media` carry `deleted_at`. All list
 and read queries filter `deleted_at IS NULL`. The admin exposes a trash screen
 for restoring entries and media. Purging an entry transactionally removes its
 revisions first; purging media removes its blob after the row is gone, tolerating
@@ -1240,6 +1240,13 @@ seven-day token is stored. Studio reads the URL fragment and posts the token
 to `/api/auth/invite` to check it. Supplying the password claims the current
 unexpired digest and inserts the user in one transaction. Pending addresses
 cannot be provisioned by Foreman sign-in. Resends replace the digest.
+
+Removing a Studio user deletes the account, sessions, agent keys, OAuth codes
+and any invitation for that address in one transaction. Content and audit
+records keep their original IDs. A site-keyed email digest in `foreman_revocations`
+prevents automatic provisioning through Foreman until a new account is created.
+Inviting a previously soft-deleted address clears its old account first.
+Acceptance creates a fresh ID and applies only the newly assigned role.
 
 When `FOREMAN_ORIGIN` or the mail-only `INVITE_ORIGIN` is set, Inkling issues
 a one-use mail ticket while waiting for Foreman. Foreman retrieves its recipient
